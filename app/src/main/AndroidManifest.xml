@@ -4,6 +4,12 @@
     android:versionCode="1"
     android:versionName="1.0">
     <uses-permission android:name="android.permission.VIBRATE" />
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <package android:name="com.github.olga_yakovleva.rhvoice.android" />
+    </queries>
     <application
         android:label="Mafia 3D"
         android:icon="@mipmap/ic_launcher"

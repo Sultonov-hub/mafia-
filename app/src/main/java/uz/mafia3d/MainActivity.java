@@ -2,19 +2,33 @@ package uz.mafia3d;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Intent;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import java.util.List;
+import java.util.Locale;
 
 public class MainActivity extends Activity {
+    private static final String RHVOICE = "com.github.olga_yakovleva.rhvoice.android";
+    private static final int PICK_IMAGE = 7;
     private WebView web;
+    private TextToSpeech tts;
+    private volatile String ttsState = "init";
+    private boolean triedRh = false;
+    private ValueCallback<Uri[]> fileCb;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -25,7 +39,7 @@ public class MainActivity extends Activity {
             w.getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         }
         web = new WebView(this);
-        web.setBackgroundColor(Color.rgb(18, 14, 13));
+        web.setBackgroundColor(Color.rgb(5, 4, 5));
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -35,11 +49,104 @@ public class MainActivity extends Activity {
         s.setUseWideViewPort(true);
         s.setSupportZoom(false);
         web.setWebViewClient(new WebViewClient());
-        web.setWebChromeClient(new WebChromeClient());
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
+                if (fileCb != null) fileCb.onReceiveValue(null);
+                fileCb = cb;
+                Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("image/*");
+                try {
+                    startActivityForResult(Intent.createChooser(i, "Rasm tanlang"), PICK_IMAGE);
+                } catch (Exception e) {
+                    fileCb = null;
+                    return false;
+                }
+                return true;
+            }
+        });
+        web.addJavascriptInterface(new Bridge(), "NativeTTS");
         setContentView(web);
         immersive();
+        initTts(null);
         if (state != null) web.restoreState(state);
         else web.loadUrl("file:///android_asset/index.html");
+    }
+
+    /* ---------- Text to speech: prefers an Uzbek voice (e.g. RHVoice) ---------- */
+    private void initTts(String engine) {
+        TextToSpeech.OnInitListener l = status -> {
+            if (status != TextToSpeech.SUCCESS) { fallback(); return; }
+            int r = tts.setLanguage(new Locale("uz", "UZ"));
+            if (r < 0) r = tts.setLanguage(new Locale("uz"));
+            if (r >= 0) {
+                ttsState = "uz";
+                tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                    @Override public void onStart(String id) { }
+                    @Override public void onDone(String id) { done(id); }
+                    @Override public void onError(String id) { done(id); }
+                });
+            } else fallback();
+        };
+        tts = engine == null ? new TextToSpeech(this, l) : new TextToSpeech(this, l, engine);
+    }
+
+    private void fallback() {
+        if (!triedRh) {
+            triedRh = true;
+            boolean has = false;
+            try {
+                List<TextToSpeech.EngineInfo> list = tts.getEngines();
+                for (TextToSpeech.EngineInfo e : list) if (RHVOICE.equals(e.name)) has = true;
+            } catch (Exception ignored) { }
+            if (has) {
+                try { tts.shutdown(); } catch (Exception ignored) { }
+                initTts(RHVOICE);
+                return;
+            }
+        }
+        ttsState = "none";
+    }
+
+    private void done(String id) {
+        final String js = "window.__ttsDone&&window.__ttsDone('" + id.replace("'", "") + "')";
+        runOnUiThread(() -> web.evaluateJavascript(js, null));
+    }
+
+    class Bridge {
+        @JavascriptInterface public String status() { return ttsState; }
+        @JavascriptInterface public void speak(String text, float pitch, float rate, String id, boolean flush) {
+            if (tts == null || !"uz".equals(ttsState)) { done(id); return; }
+            tts.setPitch(pitch);
+            tts.setSpeechRate(rate);
+            tts.speak(text, flush ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD, new Bundle(), id);
+        }
+        @JavascriptInterface public void stop() { if (tts != null) tts.stop(); }
+        @JavascriptInterface public void retry() { triedRh = false; ttsState = "init"; try { tts.shutdown(); } catch (Exception ignored) { } runOnUiThread(() -> initTts(null)); }
+        @JavascriptInterface public void openTtsSettings() {
+            runOnUiThread(() -> {
+                try { startActivity(new Intent("com.android.settings.TTS_SETTINGS")); }
+                catch (Exception e) { try { startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS)); } catch (Exception ignored) { } }
+            });
+        }
+        @JavascriptInterface public void openRhvoice() {
+            runOnUiThread(() -> {
+                try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + RHVOICE))); }
+                catch (Exception e) { try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=" + RHVOICE))); } catch (Exception ignored) { } }
+            });
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req == PICK_IMAGE && fileCb != null) {
+            Uri[] r = null;
+            if (res == RESULT_OK && data != null && data.getData() != null) r = new Uri[]{data.getData()};
+            fileCb.onReceiveValue(r);
+            fileCb = null;
+        }
     }
 
     private void immersive() {
@@ -65,10 +172,13 @@ public class MainActivity extends Activity {
     }
 
     @Override
-    protected void onPause() { super.onPause(); web.onPause(); }
+    protected void onPause() { super.onPause(); web.onPause(); if (tts != null) tts.stop(); }
 
     @Override
     protected void onResume() { super.onResume(); web.onResume(); immersive(); }
+
+    @Override
+    protected void onDestroy() { if (tts != null) tts.shutdown(); super.onDestroy(); }
 
     @Override
     public void onBackPressed() {
