@@ -80,7 +80,7 @@ input,select{font:inherit;font-size:16px;min-height:44px;padding:8px 12px;border
 #setPanel{position:fixed;inset:0;background:rgba(5,4,6,.7);display:grid;place-items:center;padding:12px;z-index:8}
 .sbox{background:#171213;border:1px solid var(--line);border-radius:18px;padding:18px;width:min(640px,100%);max-height:94vh;overflow:auto;display:grid;gap:12px}
 .sbox .hd{display:flex;justify-content:space-between;align-items:center}.sbox h2{font-size:28px}
-.sbox label{display:grid;gap:6px;font-weight:600;font-size:15px}.sndBtn{justify-self:start}
+.sbox label{display:grid;gap:6px;font-weight:600;font-size:15px}.credit{margin:0;font-size:13px;color:var(--mut)}.sndBtn{justify-self:start}
 #startScr .col{max-width:560px;display:grid;gap:16px}
 #startScr h1{font-size:clamp(40px,8vw,72px)}
 #startScr h1 em{color:var(--red)}
@@ -125,6 +125,7 @@ input[type=range]{accent-color:var(--red);padding:0}
     </div>
     <div><div class="btns" style="align-items:center;justify-content:space-between"><span id="customNote"></span><button data-a="editor">Rollarni sozlash</button></div><div class="comp" id="comp" style="margin-top:8px"></div></div>
     <button data-a="snd" class="sndBtn">Ovoz: yoqilgan</button>
+    <p class="credit">Oʻzbekcha nutq: Gapiring v2 modeli — islomov (huggingface.co/islomov/gapi-uz-gapiring-v2), CC BY 4.0 litsenziyasi ostida. Oʻyin: QMG Studio.</p>
   </div></div>
 </section>
 
