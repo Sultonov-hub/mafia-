@@ -25,6 +25,8 @@ jobs:
             mkdir -p cls && cd cls && unzip -q ../classes.jar || true
             echo; echo "== API"
             for c in $(find . -name '*.class' | sed 's#^\./##; s#\.class$##; s#/#.#g' | sort); do javap -p -cp . "$c"; done
+            echo "== BYTECODE"; javap -c -p -cp . uz.gapi.gapiring.Gapiring | sed -n '/play\$default/,/^$/p' | head -80
+            javap -c -p -cp . uz.gapi.gapiring.Speech | grep -n -i -B2 -A2 'slow\|fast\|normal' | head -60
             cd ../..
             echo; echo "== README android section"; grep -n -i -A60 "android" README.md | head -250 || true
           } > gapiring-api.txt 2>&1

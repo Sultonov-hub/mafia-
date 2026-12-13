@@ -20,6 +20,8 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import java.util.List;
 import java.util.Locale;
+import kotlin.Unit;
+import uz.gapi.gapiring.Gapiring;
 
 public class MainActivity extends Activity {
     private static final String RHVOICE = "com.github.olga_yakovleva.rhvoice.android";
@@ -29,6 +31,8 @@ public class MainActivity extends Activity {
     private volatile String ttsState = "init";
     private boolean triedRh = false;
     private ValueCallback<Uri[]> fileCb;
+    private volatile Gapiring gapi;
+    private volatile String gapiState = "init";
 
     @Override
     protected void onCreate(Bundle state) {
@@ -70,6 +74,10 @@ public class MainActivity extends Activity {
         setContentView(web);
         immersive();
         initTts(null);
+        new Thread(() -> {
+            try { gapi = Gapiring.Companion.create(getApplicationContext(), 2); gapiState = "uz"; }
+            catch (Throwable t) { gapiState = "none"; }
+        }, "gapiring-init").start();
         if (state != null) web.restoreState(state);
         else web.loadUrl("file:///android_asset/index.html");
     }
@@ -114,15 +122,37 @@ public class MainActivity extends Activity {
         runOnUiThread(() -> web.evaluateJavascript(js, null));
     }
 
+    private static String Gapiring_defaultManner(String role) {
+        try { return uz.gapi.gapiring.Speech.INSTANCE.defaultManner(role); } catch (Throwable t) { return "calm"; }
+    }
+
     class Bridge {
-        @JavascriptInterface public String status() { return ttsState; }
+        @JavascriptInterface public String status() {
+            if ("uz".equals(gapiState)) return "uz";
+            if ("init".equals(gapiState)) return "init";
+            return ttsState;
+        }
+        @JavascriptInterface public String engine() { return "uz".equals(gapiState) ? "gapiring" : ttsState; }
+        // Gapiring: voice m1/f1, role narrator/emotional/..., manner by name; falls back to system TTS
+        @JavascriptInterface public void speak2(String text, String voice, String role, String manner, float pitch, float rate, String id) {
+            Gapiring g = gapi;
+            if (g != null && "uz".equals(gapiState)) {
+                try {
+                    g.play(text, voice, role, manner, 0, "normal", false, false, () -> { done(id); return Unit.INSTANCE; });
+                    return;
+                } catch (Throwable t) {
+                    try { g.play(text, voice, role, Gapiring_defaultManner(role), 0, "normal", false, false, () -> { done(id); return Unit.INSTANCE; }); return; } catch (Throwable ignored) { }
+                }
+            }
+            speak(text, pitch, rate, id, false);
+        }
         @JavascriptInterface public void speak(String text, float pitch, float rate, String id, boolean flush) {
             if (tts == null || !"uz".equals(ttsState)) { done(id); return; }
             tts.setPitch(pitch);
             tts.setSpeechRate(rate);
             tts.speak(text, flush ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD, new Bundle(), id);
         }
-        @JavascriptInterface public void stop() { if (tts != null) tts.stop(); }
+        @JavascriptInterface public void stop() { if (tts != null) tts.stop(); Gapiring g = gapi; if (g != null) try { g.stop(); } catch (Throwable ignored) { } }
         @JavascriptInterface public void retry() { triedRh = false; ttsState = "init"; try { tts.shutdown(); } catch (Exception ignored) { } runOnUiThread(() -> initTts(null)); }
         @JavascriptInterface public void openTtsSettings() {
             runOnUiThread(() -> {
@@ -172,13 +202,13 @@ public class MainActivity extends Activity {
     }
 
     @Override
-    protected void onPause() { super.onPause(); web.onPause(); if (tts != null) tts.stop(); }
+    protected void onPause() { super.onPause(); web.onPause(); if (tts != null) tts.stop(); Gapiring g = gapi; if (g != null) try { g.stop(); } catch (Throwable ignored) { } }
 
     @Override
     protected void onResume() { super.onResume(); web.onResume(); immersive(); }
 
     @Override
-    protected void onDestroy() { if (tts != null) tts.shutdown(); super.onDestroy(); }
+    protected void onDestroy() { if (tts != null) tts.shutdown(); Gapiring g = gapi; if (g != null) try { g.close(); } catch (Throwable ignored) { } super.onDestroy(); }
 
     @Override
     public void onBackPressed() {
