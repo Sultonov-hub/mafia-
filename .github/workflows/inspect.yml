@@ -12,7 +12,7 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - name: Download and dump API
         run: |
-          set -x
+          set +e +o pipefail; set -x
           B=https://huggingface.co/islomov/gapi-uz-gapiring-v2/resolve/main/android/maven/uz/gapi/gapiring/0.2.0
           curl -sfL $B/gapiring-0.2.0.pom -o lib.pom || echo "no pom"
           curl -sfL $B/gapiring-0.2.0.aar -o lib.aar || echo "no aar"
@@ -28,7 +28,7 @@ jobs:
             cd ../..
             echo; echo "== README android section"; grep -n -i -A60 "android" README.md | head -250 || true
           } > gapiring-api.txt 2>&1
-          ls -la
+          ls -la; exit 0
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: inspect-gapiring
