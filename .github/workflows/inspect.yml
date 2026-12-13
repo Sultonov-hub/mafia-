@@ -1,0 +1,37 @@
+name: Inspect gapiring
+on:
+  push:
+    branches: [inspect]
+permissions:
+  contents: write
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - name: Download and dump API
+        run: |
+          set -x
+          B=https://huggingface.co/islomov/gapi-uz-gapiring-v2/resolve/main/android/maven/uz/gapi/gapiring/0.2.0
+          curl -sfL $B/gapiring-0.2.0.pom -o lib.pom || echo "no pom"
+          curl -sfL $B/gapiring-0.2.0.aar -o lib.aar || echo "no aar"
+          curl -sfL https://huggingface.co/islomov/gapi-uz-gapiring-v2/raw/main/README.md -o README.md || true
+          {
+            echo "== POM"; cat lib.pom || true
+            echo; echo "== AAR listing"; unzip -l lib.aar || true
+            mkdir -p a && cd a && unzip -q ../lib.aar || true
+            echo; echo "== manifest"; cat AndroidManifest.xml || true
+            mkdir -p cls && cd cls && unzip -q ../classes.jar || true
+            echo; echo "== API"
+            for c in $(find . -name '*.class' | grep -v '\$[0-9]' | sort); do javap -p -cp . "${c%.class}" 2>/dev/null; done
+            cd ../..
+            echo; echo "== README android section"; grep -n -i -A60 "android" README.md | head -250 || true
+          } > gapiring-api.txt 2>&1
+          ls -la
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: inspect-gapiring
+          name: inspect gapiring
+          prerelease: true
+          files: gapiring-api.txt
