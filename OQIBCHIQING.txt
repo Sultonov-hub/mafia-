@@ -1,0 +1,12 @@
+MAFIA 3D — APK ni o'zingiz yig'ish (Windows noutbukda)
+
+1. Android Studio ni o'rnating: https://developer.android.com/studio
+2. Ushbu arxivni oching (masalan, C:\Mafia3D papkasiga).
+3. Android Studio > File > Open > Mafia3D papkasini tanlang.
+   Studio kerakli fayllarni o'zi yuklab oladi (internet kerak, 5–15 daqiqa).
+4. Yuklash tugagach: Build > Build App Bundle(s) / APK(s) > Build APK(s).
+5. Tayyor fayl: Mafia3D\app\build\outputs\apk\debug\app-debug.apk
+6. Shu faylni telefonga ko'chiring va o'rnating
+   ("Noma'lum manbalardan o'rnatish"ga ruxsat bering).
+
+O'yinning o'zi to'liq offline ishlaydi — internet faqat yig'ish paytida kerak.
