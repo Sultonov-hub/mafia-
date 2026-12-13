@@ -24,7 +24,7 @@ jobs:
             echo; echo "== manifest"; cat AndroidManifest.xml || true
             mkdir -p cls && cd cls && unzip -q ../classes.jar || true
             echo; echo "== API"
-            for c in $(find . -name '*.class' | grep -v '\$[0-9]' | sort); do javap -p -cp . "${c%.class}" 2>/dev/null; done
+            for c in $(find . -name '*.class' | sed 's#^\./##; s#\.class$##; s#/#.#g' | sort); do javap -p -cp . "$c"; done
             cd ../..
             echo; echo "== README android section"; grep -n -i -A60 "android" README.md | head -250 || true
           } > gapiring-api.txt 2>&1
