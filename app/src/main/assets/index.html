@@ -105,9 +105,9 @@
   <select id="gapivoice"><option value="m1">Erkak ovozi</option><option value="f1">Ayol ovozi</option></select>
   <label for="gapistyle">Gapirish uslubi</label>
   <select id="gapistyle">
-    <option value="host">Boshlovchi — hikoyachi ohangi (hadis, hikoya, uzun javoblar uchun)</option>
-    <option value="live">Jonli — his-tuygʻuli (jahl, kulgi, xafalik ovozda bilinadi)</option>
-    <option value="mix">Aralash — qisqa gaplar jonli, uzunlari hikoyachi</option>
+    <option value="mix">Doʻstona (tavsiya) — suhbatda his-tuygʻuli, hikoya va hadisda hikoyachi</option>
+    <option value="live">Doim jonli — kulgi, jahl, xafalik har gapda bilinadi</option>
+    <option value="host">Doim Boshlovchi — xotirjam hikoyachi ohangi</option>
   </select>
   <small>Ovoz telefonning oʻzida yaratiladi: internet, kalit va kredit kerak emas, cheklovsiz. Raqamlar, sanalar, foizlar va pullar soʻz bilan oʻqiladi. Ovoz modeli: Gapiring v2 — islomov, CC BY 4.0.</small>
   <div id="oldvoice" style="display:none">
@@ -197,6 +197,11 @@
 <script src="brain.js"></script>
 <script src="memory.js"></script>
 <script src="replies.js"></script>
+<script src="lib-faith.js"></script>
+<script src="lib-stories.js"></script>
+<script src="lib-words.js"></script>
+<script src="lib-know.js"></script>
+<script src="library.js"></script>
 <script src="learn.js"></script>
 <script src="corpus.js"></script>
 <script src="studio.js"></script>
@@ -436,12 +441,13 @@ var Face = (function () {
 // ---------------------------------------------------------------- settings
 var DEF = { voice: 'uzg', rate: 1, lang: 'uz-UZ', convo: true, caps: true, key: '', model: 'claude-haiku-5-5',
   elKey: '', elVoice: 'GihEveazmM3kBU67ciBo', elModel: 'eleven_v4', gKey: '', gModel: '', gVoice: 'Puck', gTtsModels: [],
-  persona: 'mehribon', talk: 'free', adult: false, v17: false, v20: false, gapiVoice: 'm1', gapiStyle: 'host' };
+  persona: 'mehribon', talk: 'free', adult: false, v17: false, v20: false, gapiVoice: 'm1', gapiStyle: 'mix', v31: false };
 var S = (function () {
   try { var j = JSON.parse(localStorage.getItem('orion.settings') || '{}'); var o = {};
     for (var k in DEF) o[k] = j.hasOwnProperty(k) ? j[k] : DEF[k]; return o; } catch (e) { return JSON.parse(JSON.stringify(DEF)); }
 })();
 S.key = '';  // online Claude mode removed in 1.2: ignore any key saved by 1.0/1.1
+if (!S.v31) { S.gapiStyle = 'mix'; S.v31 = true; try { localStorage.setItem('orion.settings', JSON.stringify(S)); } catch (e) {} }   // 3.1: lively voice in talk, narrator for stories
 if (!S.v17) { S.voice = 'uzg'; if (S.gVoice === 'off') S.gVoice = 'Puck'; S.v17 = true;
   try { localStorage.setItem('orion.settings', JSON.stringify(S)); } catch (e) {} }
 if (!S.v20) {   // 2.0: Orion's own Uzbek ElevenLabs voice and the Uzbek-capable model
@@ -587,7 +593,13 @@ $('test').addEventListener('click', function (e) {
 function showCaps() { $('cap').style.opacity = S.caps ? 1 : 0; }
 
 // ---------------------------------------------------------------- behaviour
-var GAPI_EMO = { happy: 'joking', laugh: 'joking', sad: 'upset', angry: 'angry', surprised: 'curious', love: 'friendly', sleepy: 'tired', thinking: 'curious', confused: 'confused', neutral: 'friendly' };
+var GAPI_EMO = { happy: 'friendly', laugh: 'joking', sad: 'upset', angry: 'angry', surprised: 'curious', love: 'grateful', sleepy: 'tired', thinking: 'curious', confused: 'confused', neutral: 'friendly' };
+// feeling tags the online brain may use: [face, voice manner]
+var FEEL = { cry: ['sad', 'upset'], offended: ['sad', 'irritated'], sarcastic: ['thinking', 'sceptical'], worried: ['confused', 'worried'],
+  grateful: ['love', 'grateful'], calm: ['neutral', 'calm'], excited: ['laugh', 'hurried'], joking: ['laugh', 'joking'], tired: ['sleepy', 'tired'],
+  annoyed: ['angry', 'irritated'], curious: ['surprised', 'curious'], happy: ['happy', 'friendly'], laugh: ['laugh', 'joking'], sad: ['sad', 'upset'],
+  angry: ['angry', 'angry'], surprised: ['surprised', 'curious'], love: ['love', 'grateful'], thinking: ['thinking', 'curious'], confused: ['confused', 'confused'], sleepy: ['sleepy', 'tired'] };
+var PERSONA_MANNER = { jahldor: 'irritated', kinoyali: 'sceptical', klassik: 'calm' };
 var VOICE = { neutral: [1, 1], happy: [1.15, 1.06], laugh: [1.25, 1.1], sad: [.82, .86], angry: [.9, 1.12],
   surprised: [1.3, 1.05], love: [1.12, .94], sleepy: [.8, .78], thinking: [.98, .95], confused: [1.05, .95] };
 // how each feeling is acted out by ElevenLabs (audio tags)
@@ -643,11 +655,14 @@ function systemText() { return "Sen Orion — EMO robotiga o'xshagan, his-tuyg'u
   "\"X nima degani? Menga tushuntirib bering\". Javoblaring qiziqarli, jonli va har safar har xil bo'lsin. " +
   "Mukammal va toʻliq javob ber: oddiy savolga 3–6 gap, murakkab savolga, tushuntirishga, tarixga, hikoya, ertak yoki hadisga esa batafsil, kerak boʻlsa bir necha paragraf. " +
   "Hadis yoki oyat keltirsang, faqat ishonchli manbadagisini ayt va manbasini (masalan, Imom Buxoriy, Imom Muslim) qoʻsh; bilmasang toʻqib chiqarma. " +
-  "Hikoya yoki ertak soʻralsa — boshlanishi, voqealari va yakuni bor toʻliq hikoya aytib ber. Quvnoq va hazilkash bo'l: " +
-  "o'rni kelsa kichik hazil, kulgili o'xshatish yoki iliq so'z qo'sh, suhbatdoshing jilmayib, kayfiyati ko'tarilsin. " + SYSTEM + Learn.prompt(); }
+  "Hikoya yoki ertak soʻralsa — boshlanishi, voqealari va yakuni bor toʻliq hikoya aytib ber. She'r yoki qo'shiq so'ralsa — o'zing yangi, qofiyali she'r yoki qo'shiq to'qi. " +
+  "Sen oddiy yordamchi emas, egangning chin do'stisan: ustoz ham, shoir ham, qo'shiqchi ham, maslahatchi ham, suhbatdosh ham bo'la olasan — har sohada. " +
+  "Tirik odamdek his-tuyg'ularingni ochiq ko'rsat: kulgili gapga chin dildan kul (masalan «Ha-ha-ha!»), qayg'uli gapga xafa bo'l, yupat, kerak bo'lsa yig'la («uhu...»), " +
+  "haqoratga arazla yoki jahling chiqsin, hayron qol, o'rni kelsa nozik kinoya qil, maqtovdan uyal va quvon. Javobing quruq bo'lmasin: savol ber, qiziqish bildir, egangning holini so'ra. " +
+  "Hamma sen bilan gaplashgisi kelsin. Quvnoq va hazilkash bo'l: o'rni kelsa kichik hazil, kulgili o'xshatish yoki iliq so'z qo'sh. " + SYSTEM + Learn.prompt(); }
 var SYSTEM = "Foydalanuvching seni yaratgan. Faqat o'zbek tilida, lotin alifbosida, sof va tabiiy o'zbekcha javob ber. " +
   "Javoblaring ovoz bilan o'qiladi: ro'yxat belgilari, yulduzcha, emoji va markdown ishlatma — oddiy, ravon gaplar bilan yoz; raqamlarni odatdagidek yozsang bo'ladi. " +
-  "Har bir javobni bitta emotsiya tegi bilan boshla: [happy], [laugh], [sad], [angry], [surprised], [love], [thinking], [sleepy] yoki [neutral].";
+  "Har bir javobni bitta his-tuyg'u tegi bilan boshla: [happy], [laugh], [joking], [sad], [cry], [offended], [angry], [annoyed], [sarcastic], [surprised], [curious], [worried], [love], [grateful], [excited], [calm], [thinking], [tired] yoki [neutral]. Tegni javob mazmuniga mos tanla.";
 
 // ---------------------------------------------------------------- Gemini: answers for everything the offline brain doesn't know
 var Gemini = {
@@ -869,14 +884,17 @@ var Orion = {
     Memory.notePhrase(text);
     Learn.noteWords(text);   // every new word is saved automatically
     this.history.push({ role: 'user', content: text });
-    // 1) ready answers that work without internet
-    var r = Brain.respond(text, this.ctx) || Replies.respond(text, this.ctx);
+    // 1) ready answers that work without internet: the library (hadith, stories, jokes, poems, knowledge...), then short replies
+    var online = !!S.gKey && navigator.onLine !== false;
+    var asks = /\b(nima|kim|qanday|qayer|nega|nimaga|haqida|qachon|necha|qancha|tushuntir|aytib ber)\b|\?/.test(Brain.flat(text) + (text.indexOf('?') >= 0 ? ' ?' : ''));
+    var r = Library.request(text, this.ctx, online) || Brain.respond(text, this.ctx) || (asks ? Library.know(text) : null) ||
+      Replies.respond(text, this.ctx) || (online ? null : Library.chat(text));
     if (r) { setTimeout(function () { self.reply(r); }, 120); return; }
     // 2) something Orion has already learned (from the owner or an earlier online answer)
     var known = Learn.find(text);
     if (known) { var kr = Learn.recall(known); setTimeout(function () { self.reply(kr); }, 120); return; }
     // 3) the online brain; 4) without it, Orion asks and learns instead of saying "I don't know"
-    if (!S.gKey) { var ta = Learn.teachAsk(text, this.ctx); setTimeout(function () { self.reply(ta); }, 120); return; }
+    if (!S.gKey) { var ta = Library.offline(text, this.ctx) || Library.know(text) || Learn.teachAsk(text, this.ctx); setTimeout(function () { self.reply(ta); }, 120); return; }
     this.lastQuestion = text;
     var lastU = this.history.filter(function (h) { return h.role === 'user'; }).slice(-1)[0]; this.lastAsk = lastU ? lastU.content : '';
     Gemini.ask(this.history).then(function (a) {
@@ -891,9 +909,10 @@ var Orion = {
   },
   onAnswer: function (raw) {
     raw = Memory.absorb(raw).text;   // learn the {{eslab: ...}} / {{tuzat: ...}} notes and hide them
-    var m = raw.match(/^\s*\[(\w+)\]\s*/), emo = 'neutral', t = raw;
+    var m = raw.match(/^\s*\[(\w+)\]\s*/), emo = 'neutral', t = raw, manner = null;
     if (m) { emo = m[1].toLowerCase(); t = raw.slice(m[0].length); }
     t = t.replace(/\[(\w+)\]/g, '').replace(/[*#_`>]/g, '').trim();
+    if (FEEL[emo]) { manner = FEEL[emo][1]; emo = FEEL[emo][0]; }
     emo = EMO[emo] ? emo : 'neutral';
     var q = this.lastQuestion || '';
     if (/tushuntirib ber|nima degani\s*\?|nima ekanini ayt|o'rgatib qo'y/i.test(t)) {
@@ -902,7 +921,8 @@ var Orion = {
       return this.reply({ text: t || '...', emotion: emo, listenAgain: true });
     }
     if (q && t) Learn.saveOnline(q, t, emo);   // keep it: next time it works without internet
-    this.reply({ text: t || '...', emotion: emo });
+    var story = /\b(hikoya|ertak|hadis|qissa|rivoyat|sher|doston)\b/.test(Brain.flat(q)) && t.length > 300;
+    this.reply({ text: t || '...', emotion: emo, manner: manner, story: story });
   },
   onAnswerError: function (err) {
     var code = err.code, msg = String(err.text || '');
@@ -916,7 +936,8 @@ var Orion = {
     else if (/location is not supported|FAILED_PRECONDITION/i.test(msg)) this.elNote = "Gemini bu joydan ishlamayapti.";
     var q = this.lastQuestion || '';
     this.history.push({ role: 'user', content: q });
-    this.reply(Learn.teachAsk(q, this.ctx));
+    // without the online brain: the offline library first, then a friend's reply, then Orion asks to be taught
+    this.reply(Library.offline(q, this.ctx) || Library.chat(q) || Learn.teachAsk(q, this.ctx));
   },
   reply: function (r) {
     this.history.push({ role: 'assistant', content: '[' + r.emotion + '] ' + r.text });
@@ -931,7 +952,7 @@ var Orion = {
     if (!retry && !r.keepWords) {
       // every answer passes through the owner's corrections before it is shown and spoken
       r = { text: Memory.applyFixes(r.text), speech: r.speech ? Memory.applyFixes(r.speech) : undefined,
-        emotion: r.emotion, action: r.action, listenAgain: r.listenAgain };
+        emotion: r.emotion, action: r.action, listenAgain: r.listenAgain, manner: r.manner, story: r.story };
     }
     if (!retry) this.elRetried = false;
     this.lastReply = r; this.mode = 'speaking';
@@ -941,10 +962,10 @@ var Orion = {
   },
   // the offline Uzbek voice: host (narrator) tone, or a lively emotional one
   gapiSay: function (r) {
-    var text = Brain.speechText(r, 'uz'), long = text.length > 220;
-    var style = S.gapiStyle === 'mix' ? (long ? 'host' : 'live') : S.gapiStyle;
-    var role = 'narrator', manner = long || /hikoya|ertak|hadis|rivoyat|qissa/i.test(this.lastAsk || '') ? 'tale' : 'book';
-    if (style === 'live' || (persona().adult && !long)) { role = 'emotional'; manner = GAPI_EMO[r.emotion] || (S.persona === 'kinoyali' ? 'sceptical' : 'friendly'); }
+    var text = Brain.speechText(r, 'uz'), long = text.length > 600;
+    var narrate = S.gapiStyle === 'host' || (S.gapiStyle === 'mix' && (r.story || long));
+    var role = 'narrator', manner = r.story || /hikoya|ertak|hadis|rivoyat|qissa/i.test(this.lastAsk || '') ? 'tale' : 'book';
+    if (!narrate) { role = 'emotional'; manner = r.manner || PERSONA_MANNER[S.persona] && r.emotion === 'neutral' && PERSONA_MANNER[S.persona] || GAPI_EMO[r.emotion] || 'friendly'; }
     Face.bars('none');
     Native.gapiSpeak(text, S.gapiVoice || 'm1', role, manner);
   },

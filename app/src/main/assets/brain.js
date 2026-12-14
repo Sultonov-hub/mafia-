@@ -260,8 +260,8 @@
     // negative numbers at a word start
     s = s.replace(/(^|[\s(])-(\d+)/g, function (m, pre, n) { return pre + 'minus ' + bigToUz(n); });
     // whole numbers, with a suffix glued on: 5ta -> besh ta, 10ga -> o'nga
+    s = s.replace(/(\d)(ta|tadan|tasi|tani|taga)\b/g, '$1 $2');
     s = s.replace(/\d+/g, function (m) { return bigToUz(m); });
-    s = s.replace(/(\w)(ta)\b/g, '$1 $2');
     // symbols
     s = s.replace(/\s?\+\s?/g, ' plus ').replace(/\s?=\s?/g, ' teng ').replace(/\s?[×]\s?/g, ' karra ').replace(/\s?÷\s?/g, " bo'linadi ")
          .replace(/№/g, ' raqam ').replace(/&/g, ' va ').replace(/\s+/g, ' ').trim();
