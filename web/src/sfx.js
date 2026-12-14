@@ -31,6 +31,7 @@ export class Sfx {
   play(name) {
     if (!this.ctx) return; const t = this.ctx.currentTime;
     switch (name) {
+      case 'place': this.noise(t, 0.05, 0.5, 'bandpass', 1600, 1600, 2); this.osc('sine', 260, t, 0.07, 0.25, null, 180); break;
       case 'click': this.osc('sine', 880, t, 0.06, 0.12); break;
       case 'select': this.osc('triangle', 660, t, 0.08, 0.12); this.osc('sine', 990, t + 0.03, 0.1, 0.08); break;
       case 'step': this.noise(t, 0.08, 0.22, 'lowpass', 300); this.osc('sine', 90, t, 0.08, 0.25); break;

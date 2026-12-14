@@ -148,7 +148,7 @@ input[type=range]{width:160px;accent-color:#f2c96a}
     <img id="orionLogo" src="IMG_ORION" alt="Orion AI">
     <div id="present">TAQDIM ETADI</div>
   </div>
-  <div id="bigtitle"><h1>SHAXMAT 3D</h1><h2>SEHRLI JANG</h2></div>
+  <div id="bigtitle"><h1>SHAXMAT 3D</h1><h2>KLASSIK SHAXMAT</h2></div>
   <button id="skip" class="hide">O'tkazib yuborish ›</button>
 </div>
 
@@ -156,12 +156,11 @@ input[type=range]{width:160px;accent-color:#f2c96a}
   <div class="wrap">
     <div id="crown" class="hide">👑 Jahon chempioni</div>
     <h1>SHAXMAT 3D</h1>
-    <div class="sub">SEHRLI JANG</div>
+    <div class="sub">KLASSIK SHAXMAT</div>
     <button class="mbtn" data-a="bot"><i>🤖</i><span>Bot bilan o'ynash<small>6 ta qiyinchilik darajasi</small></span></button>
     <button class="mbtn" data-a="pvp"><i>👥</i><span>Ikki kishi<small>Bitta telefonda do'stingiz bilan</small></span></button>
-    <button class="mbtn" data-a="champ"><i>👑</i><span>Jahon chempionati<small>Xalqaro shaxmat toji uchun kurash</small></span></button>
-    <button class="mbtn" data-a="teach"><i>🧑‍🏫</i><span>Ustoz bilan o'rganish<small>Qattiqqo'l Ustoz Qahhor</small></span></button>
-    <button class="mbtn" data-a="shop"><i>⚔️</i><span>Jang zarbalari<small>Olov, Muz, Chaqmoq, Soya, Oltin — hammasi ochiq</small></span></button>
+    <button class="mbtn" data-a="champ"><i>👑</i><span>Jahon chempionati<small>19 jahon chempioni — Steynitsdan Javohir Sindarovgacha</small></span></button>
+    <button class="mbtn" data-a="teach"><i>🧑‍🏫</i><span>Ustoz bilan o'rganish<small>Ustoz har yurishni ko'rsatadi va sababini tushuntiradi</small></span></button>
     <button class="mbtn" data-a="settings"><i>⚙️</i><span>Sozlamalar</span></button>
   </div>
   <div id="wallet"><span id="wRate">🏅 800</span></div>
@@ -177,9 +176,9 @@ input[type=range]{width:160px;accent-color:#f2c96a}
 
 <div id="champ" class="sheet hide"><div class="card">
   <h2>👑 Jahon chempionati</h2>
-  <div class="note">Yetti bosqich. Har bir g'alaba sizni tojga yaqinlashtiradi. Finalda amaldagi jahon chempioni kutmoqda!</div>
+  <div class="note">Tarixdagi 19 jahon chempioni. Hammasi ochiq: istalganini tanlab o'ynang. Amaldagi chempion Javohir Sindarovni yengsangiz — toj sizniki!</div>
   <div class="ladder" id="ladder"></div>
-  <div class="btns"><button class="btn" data-a="close">Orqaga</button><button class="btn" data-a="reset">Qaytadan boshlash</button><button class="btn main" data-a="start">Bosqichni boshlash</button></div>
+  <div class="btns"><button class="btn" data-a="close">Orqaga</button><button class="btn" data-a="reset">Qaytadan boshlash</button><button class="btn main" data-a="start">Navbatdagi chempion</button></div>
 </div></div>
 
 <div id="shop" class="sheet hide"><div class="card">
@@ -194,8 +193,7 @@ input[type=range]{width:160px;accent-color:#f2c96a}
   <div class="row"><label>Ismingiz</label><input type="text" id="sName" maxlength="20"></div>
   <div class="row"><label>2-o'yinchi ismi</label><input type="text" id="sName2" maxlength="20"></div>
   <div class="row"><label>Sharhlovchilar</label><div class="chips" id="sComm"><button class="chip" data-v="on">Yoqilgan</button><button class="chip" data-v="few">Kamroq</button><button class="chip" data-v="off">O'chiq</button></div></div>
-  <div class="row"><label>Ustoz fe'li</label><div class="chips" id="sStrict"><button class="chip" data-v="1">Jahldor, qattiqqo'l</button><button class="chip" data-v="0">Yumshoq</button></div></div>
-  <div class="row"><label>Jang rejimi</label><div class="chips" id="sCine"><button class="chip" data-v="cine">Kinematik</button><button class="chip" data-v="simple">Oddiy</button><button class="chip" data-v="off">Tez</button></div></div>
+  <div class="row"><label>Ustoz fe'li</label><div class="chips" id="sStrict"><button class="chip" data-v="1">Talabchan (xatoni qaytaradi)</button><button class="chip" data-v="0">Yumshoq</button></div></div>
   <div class="row"><label>Grafika sifati</label><div class="chips" id="sQual"><button class="chip" data-v="high">Yuqori</button><button class="chip" data-v="mid">O'rta</button><button class="chip" data-v="low">Past</button></div></div>
   <div class="row"><label>Animatsiya tezligi</label><div class="chips" id="sSpeed"><button class="chip" data-v="0.7">Sekin</button><button class="chip" data-v="1">Oddiy</button><button class="chip" data-v="1.6">Tez</button></div></div>
   <div class="row"><label>Ikki kishida kamera aylansin</label><div class="chips" id="sRot"><button class="chip" data-v="1">Ha</button><button class="chip" data-v="0">Yo'q</button></div></div>
