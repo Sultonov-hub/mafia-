@@ -109,9 +109,10 @@ export class Board3D {
       fl.position.set(px * 0.93, 2.75, pz * 0.93); fl.scale.set(1.3, 1.8, 1); s.add(fl); this.flames.push(fl);
     }
     // two marble dragon guardians behind the black army
-    const marbleM = new THREE.MeshStandardMaterial({ color: 0xece6da, roughness: 0.32, metalness: 0.05 });
-    const eyeM = new THREE.MeshBasicMaterial({ color: 0x7fe8ff });
-    for (const sx of [-1, 1]) { const dr = makeDragon(marbleM, gm, eyeM); dr.position.set(sx * 6.4, -0.62, -4.6); dr.rotation.y = sx * -0.9; dr.scale.setScalar(0.62); s.add(dr); }
+    // one obsidian (violet eyes) and one gold (blue eyes) guardian, matching the two armies
+    const drM = [new THREE.MeshStandardMaterial({ color: 0x1a1522, roughness: 0.2, metalness: 0.6 }), new THREE.MeshStandardMaterial({ color: 0xb88a34, roughness: 0.3, metalness: 1.0 })];
+    const eyeMs = [new THREE.MeshBasicMaterial({ color: 0xc070ff }), new THREE.MeshBasicMaterial({ color: 0x7fe8ff })];
+    for (const sx of [-1, 1]) { const dr = makeDragon(drM[(sx + 1) / 2], gm, eyeMs[(sx + 1) / 2]); dr.position.set(sx * 6.4, -0.62, -4.6); dr.rotation.y = sx * -0.9; dr.scale.setScalar(0.62); s.add(dr); }
     // the armillary sphere floating over the black side
     const arm = this.armillary = new THREE.Group(); arm.position.set(0, 6.5, -14); s.add(arm);
     for (let i = 0; i < 3; i++) { const t = new THREE.Mesh(new THREE.TorusGeometry(2.6 - i * 0.35, 0.05, 8, 64), gm); t.rotation.set(i * 0.9, i * 0.6, 0); arm.add(t); }
@@ -555,7 +556,7 @@ export class Board3D {
     this.armillary.rotation.y = t * 0.2; this.armillary.children[0].rotation.x = t * 0.3; this.armillary.children[1].rotation.z = t * 0.25;
     if (this.checkM.visible) this.checkM.material.opacity = 0.6 + Math.sin(t * 8) * 0.4;
     // camera
-    const v = this.view; v.az += (v.targetAz - v.az) * Math.min(1, rdt * 3);
+    const v = this.view; if (this.menuSpin) v.targetAz += rdt * 0.12; v.az += (v.targetAz - v.az) * Math.min(1, rdt * 3);
     const cx = Math.sin(v.az) * Math.cos(v.el) * v.dist, cz = Math.cos(v.az) * Math.cos(v.el) * v.dist, cy = Math.sin(v.el) * v.dist;
     const pos = new THREE.Vector3(cx, cy, cz), look = new THREE.Vector3(Math.sin(v.az) * 0.2, -0.1, Math.cos(v.az) * 0.2);
     // cinematic camera: blend toward the fight

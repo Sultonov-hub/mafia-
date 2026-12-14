@@ -34,8 +34,8 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 #skip{position:absolute;right:18px;bottom:16px;padding:8px 16px;border:1px solid #ffffff44;border-radius:20px;font-size:13px;color:#ccc;z-index:3}
 /* ---------- menu ---------- */
 .screen{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center}
-#menu{background:#000 center/cover no-repeat}
-#menu::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#05040bf2 0%,#05040bcc 38%,#05040b33 70%,#05040b88)}
+#menu{background:transparent}
+#menu::before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#05040be6 0%,#05040bb3 34%,#05040b00 62%)}
 #menu .wrap{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:1.4vh;margin-right:auto;margin-left:6vw}
 #menu h1{font-family:Georgia,serif;font-size:min(9vw,11vh);line-height:1;background:linear-gradient(180deg,#fff6d6,#f2c96a 50%,#a36d1c);-webkit-background-clip:text;background-clip:text;color:transparent}
 #menu .sub{letter-spacing:.35em;color:#c9a7ff;font-size:min(2.4vw,2.8vh);margin-bottom:1.5vh}
@@ -152,7 +152,7 @@ input[type=range]{width:160px;accent-color:#f2c96a}
   <button id="skip" class="hide">O'tkazib yuborish ›</button>
 </div>
 
-<div id="menu" class="screen hide" style="background-image:url(IMG_MENU)">
+<div id="menu" class="screen hide">
   <div class="wrap">
     <div id="crown" class="hide">👑 Jahon chempioni</div>
     <h1>SHAXMAT 3D</h1>
@@ -161,10 +161,10 @@ input[type=range]{width:160px;accent-color:#f2c96a}
     <button class="mbtn" data-a="pvp"><i>👥</i><span>Ikki kishi<small>Bitta telefonda do'stingiz bilan</small></span></button>
     <button class="mbtn" data-a="champ"><i>👑</i><span>Jahon chempionati<small>Xalqaro shaxmat toji uchun kurash</small></span></button>
     <button class="mbtn" data-a="teach"><i>🧑‍🏫</i><span>Ustoz bilan o'rganish<small>Qattiqqo'l Ustoz Qahhor</small></span></button>
-    <button class="mbtn" data-a="shop"><i>⚔️</i><span>Jang do'koni<small>Olov, Muz, Chaqmoq, Soya, Oltin zarbalar</small></span></button>
+    <button class="mbtn" data-a="shop"><i>⚔️</i><span>Jang zarbalari<small>Olov, Muz, Chaqmoq, Soya, Oltin — hammasi ochiq</small></span></button>
     <button class="mbtn" data-a="settings"><i>⚙️</i><span>Sozlamalar</span></button>
   </div>
-  <div id="wallet"><span id="wCoins">🪙 0</span><span id="wRate">🏅 800</span></div>
+  <div id="wallet"><span id="wRate">🏅 800</span></div>
   <div class="credit">QMG Studio &amp; Orion AI<br>Ovoz: Gapiring v2 — islomov, CC BY 4.0</div>
 </div>
 
@@ -183,18 +183,10 @@ input[type=range]{width:160px;accent-color:#f2c96a}
 </div></div>
 
 <div id="shop" class="sheet hide"><div class="card">
-  <h2>⚔️ Jang do'koni <span id="shopCoins" style="float:right;font-size:17px">🪙 0</span></h2>
-  <div class="note">Tanlangan zarba sizning qo'shiningiz har bir hujumida ishlaydi: dushman qanday yo'q bo'lishi shunga bog'liq. Tanga g'alaba, olingan donalar va kundalik sovg'a uchun beriladi.</div>
+  <h2>⚔️ Jang zarbalari — hammasi bepul</h2>
+  <div class="note">Tanlangan zarba sizning qo'shiningiz har bir hujumida ishlaydi: dushman qanday yo'q bo'lishi shunga bog'liq. Hamma zarbalar ochiq — xohlaganingizni tanlang.</div>
   <div id="shopList" class="ladder"></div>
   <div class="btns"><button class="btn main" data-a="close">Yopish</button></div>
-</div></div>
-
-<div id="daily" class="sheet hide"><div class="card" style="text-align:center">
-  <h2>🎁 Kundalik sovg'a</h2>
-  <div style="font-size:54px;margin:6px 0">🪙</div>
-  <div class="big" id="dailyAmt" style="font-family:Georgia,serif;font-size:30px;color:#f2c96a">+100</div>
-  <div class="why" id="dailyTxt" style="color:#cfc6b2;margin:6px 0"></div>
-  <div class="btns" style="justify-content:center"><button class="btn main" data-a="close">Olish</button></div>
 </div></div>
 
 <div id="settings" class="sheet hide"><div class="card">
