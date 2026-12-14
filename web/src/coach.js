@@ -33,7 +33,7 @@ function captures(c, color) {
 }
 const defended = (c, s, color) => { const p = c.b[s]; c.b[s] = 0; const r = c.attacked(s, color); c.b[s] = p; return r || false; };
 // pieces of `color` that the enemy can win: undefended, or attacked by something cheaper
-function hanging(c, color) {
+export function hanging(c, color) {
   const out = [];
   for (const m of captures(c, color ^ BLACK)) {
     const tv = VAL[typeOf(m.cap)], av = VAL[typeOf(m.piece)];
@@ -114,41 +114,59 @@ export function reasons(c, m, score, plies) {
 }
 
 /* ---------- the coach's words ---------- */
+// strict = "sen" and hard words; gentle = "siz", kind and motivating
+const SEN = { 1: 'piyodang', 2: 'oting', 3: 'filing', 4: 'ruhing', 5: 'farzining', 6: 'shohing' };
 export class Teacher {
   constructor(strict = true) { this.strict = strict; }
-  hello(name) {
-    return tidy(`${draw('hello1', ["Assalomu alaykum! Men sizning ustozingizman.", "Xush kelibsiz, shogirdim. Bugun birga ishlaymiz.", "Salom! Darsni boshlaymiz.", "Assalomu alaykum. Men bu partiyada sizning murabbiyingizman."])} ${draw('hello2', ["Men o'ynamayman, men o'rgataman. Har yurishda eng kuchli yo'lni ko'rsataman va nega shunday yurish kerakligini tushuntiraman.", "Har navbatingizda yashil strelka bilan eng yaxshi yurishni ko'rsataman. Sababini eshiting, keyin o'zingiz qaror qiling.", "Raqib qanday darajada bo'lishidan qat'i nazar, men sizga professional darajadagi maslahat beraman."])} ${this.strict ? "Diqqat bilan eshiting: xato qilsangiz, to'xtataman va qaytadan o'ylaysiz." : "Xato qilsangiz, tushuntirib beraman."}`);
+  hello() {
+    return this.strict
+      ? tidy(`${draw('sHello1', ["Xo'sh, keldingmi? Men sening ustozingman.", "Qani, o'tir. Men ustozingman, gapimga quloq sol.", "Salom. Bugun men senga shaxmat nimaligini ko'rsataman."])} ${draw('sHello2', ["O'zing yurasan, men kuzataman. Yaxshi yursang — indamayman, xato qilsang — ayamayman!", "Men senga yurishni ko'rsatmayman. O'ylaysan, o'zing topasan. Xato qilsang, baqiraman!", "Har bir yurishingni ko'rib turaman. Bo'sh-bayov yursang, o'zingdan ko'r!"])}`)
+      : tidy(`${draw('gHello1', ["Assalomu alaykum! Men sizning ustozingizman.", "Xush kelibsiz! Bugun birga o'rganamiz.", "Salom! Darsni boshlaymiz."])} ${draw('gHello2', ["Siz o'zingiz yurasiz, men esa yoningizdaman. Xato bo'lsa, tushuntirib beraman.", "Qo'rqmang, xato qilish — o'rganishning bir qismi. Har bir yurishni o'ylab qiling.", "Ishonaman, siz yaxshi o'ynaysiz. Men faqat kerak bo'lganda yordam beraman."])}`);
   }
-  // before the student's move: the best move and why
-  advise(words, why, score) {
-    const open = draw('adv', ["Endi {m} yurasiz.", "Bu pozitsiyada eng kuchli yurish — {m}.", "Mening tavsiyam: {m}.", "Qarang, {m} yurish kerak.", "Strelkaga qarang: {m}.", "Bu yerda {m} yurishni tavsiya qilaman."]).replace('{m}', words);
-    const mid = why.length ? ` Sababi: ${why.join(' ')}` : '';
-    let tail = '';
-    if (score > 2.5) tail = ' ' + draw('advWin', ["Pozitsiyangiz g'alabaga yaqin, endi aniq o'ynash kerak.", "Ustunlik sizda. Shoshilmang, soddalashtiring."]);
-    else if (score < -2.5) tail = ' ' + draw('advLose', ["Vaziyat og'ir, lekin taslim bo'lmang: eng qattiq qarshilikni ko'rsatamiz.", "Hozir eng muhimi — himoya va imkoniyatni kutish."]);
-    return tidy(open + mid + tail);
+  // only when the student asks (the lamp button)
+  hint(words, why) {
+    return this.strict ? tidy(`${draw('sHint', ["Mayli, bir marta yordam beraman.", "Hmm, o'zing topolmadingmi? Mana.", "Oxirgi marta aytaman."])} ${cap1(words)}. ${why.join(' ')} ${draw('sHint2', ["Keyingi safar o'zing top!", "Esingda tut!", "Endi o'yla, nega shunday."])}`)
+      : tidy(`${draw('gHint', ["Mana yordam:", "Maslahatim:", "Bir fikr:"])} ${words}. ${why.join(' ')} ${draw('gHint2', ["Siz buni o'zingiz ham topa olardingiz!", "Keyingi safar o'zingiz topasiz, ishonaman.", ""])}`);
   }
-  // after the student's move. r: {grade, played, best, bestWhy, threat, threatWhy, mate}
+  advise(words, why) { return this.hint(words, why); }
+  // after the student's move. r: {grade, best, bestWhy, threat, threatWhy, mate, hang:{type,sq}}
   react(r) {
-    if (r.grade === 'best') return { emo: 'grateful', undo: false, text: tidy(draw('best', ["To'g'ri! Aynan shu yurish.", "Barakalla, eng yaxshi yurishni o'ynadingiz.", "Ajoyib, aynan men ko'rsatgan yo'l.", "Yaxshi. Shunday davom eting.", "To'g'ri qaror."])) };
-    if (r.grade === 'ok') return Math.random() < 0.35 ? { emo: 'calm', undo: false, text: tidy(`${draw('ok', ["Bu ham yaxshi yurish.", "Mayli, bu ham o'ynasa bo'ladi.", "Yomon emas, pozitsiya saqlanib qoldi."])} ${r.best ? `Lekin ${r.best} biroz aniqroq edi.` : ''}`) } : null;
-    const threat = r.mate ? `Endi raqibda mot tahdidi bor: ${r.threat}.` : r.threat ? `Endi raqib ${r.threat} yuradi${r.threatWhy ? ': ' + r.threatWhy : '.'}` : '';
-    if (r.grade === 'inaccuracy') return { emo: 'thinking', undo: false, text: tidy(`${draw('inacc', ["Bu unchalik aniq emas.", "Noaniqlik bo'ldi.", "Yaxshiroq yo'l bor edi."])} ${r.best ? `${cap1(r.best)} kuchliroq edi.` : ''} ${r.bestWhy || ''}`) };
     const S = this.strict;
-    return { emo: r.grade === 'blunder' ? 'angry' : 'annoyed', undo: r.grade === 'blunder' || S, text: tidy(`${r.grade === 'blunder' ? draw('blunder', ["To'xtang! Bu jiddiy xato.", "Yo'q, bu qo'pol xato!", "Shoshildingiz, bu yurish material yo'qotadi.", "Diqqat! Bu yurish pozitsiyani buzadi."]) : draw('mistake', ["Bu xato.", "Bu yurish zaif.", "Yo'q, bu yerda yaxshiroq yo'l bor edi."])} ${threat} ${r.best ? `To'g'ri yurish — ${r.best}.` : ''} ${r.bestWhy || ''} ${S || r.grade === 'blunder' ? draw('undo', ["Yurishni qaytaramiz, qaytadan o'ylang.", "Ortga qaytaramiz. Strelkaga qarang va o'ylab yuring.", "Keling, bu yurishni bekor qilamiz va to'g'risini topamiz."]) : ''}`) };
+    if (r.grade === 'best') return Math.random() < (S ? 0.45 : 0.6) ? { emo: S ? 'grateful' : 'friendly', undo: false, text: S
+      ? draw('sBest', ["Ana! O'ylasang bo'larkan-ku.", "Mana bu boshqa gap. Lekin maqtanma!", "To'g'ri. Shunday davom et, dangasalik qilma.", "Hmm... yaxshi. Kutmagan edim.", "Ha, mana shunday yuradi odam!", "Barakalla. Faqat burningni ko'tarma."])
+      : draw('gBest', ["Barakalla! Ajoyib yurish!", "Zo'r! Sizdan faxrlanaman.", "Aynan shunday! Siz to'g'ri o'ylayapsiz.", "Juda yaxshi, xuddi chempionlardek!", "Ajoyib! Shu ruhda davom eting.", "Mana ko'rdingizmi, siz uddalaysiz!"]) } : null;
+    if (r.grade === 'ok') return null;
+    const hang = r.hang ? (S ? `${cap1(SEN[r.hang.type])} ${sqName(r.hang.sq)} da ochiq qolyapti-ku!` : `${cap1(MY[r.hang.type])} ${sqName(r.hang.sq)} katagida himoyasiz qolyapti.`) : '';
+    const SENACC = { 1: 'piyodangni', 2: 'otingni', 3: 'filingni', 4: 'ruhingni', 5: 'farziningni', 6: 'shohingni' };
+    const what = r.threatCap ? (S ? `${SENACC[r.threatCap]} oladi` : `${MYACC[r.threatCap]} oladi`) : r.threatCheck ? 'shoh beradi' : '';
+    const threat = r.mate ? (S ? `Endi senga mot keladi: ${r.threat}!` : `Endi raqibda mot tahdidi bor: ${r.threat}.`)
+      : (r.threat && what && !r.hang) ? (S ? `Endi raqib ${r.threat} yurib, ${what}!` : `Endi raqib ${r.threat} yurib, ${what}.`) : '';
+    const better = r.best ? (S ? `To'g'risi — ${r.best}. ${r.bestWhy || ''}` : `Yaxshiroq yo'l — ${r.best}. ${r.bestWhy || ''}`) : '';
+    if (r.grade === 'inaccuracy') return { emo: S ? 'annoyed' : 'calm', undo: false, text: tidy(S
+      ? `${draw('sInacc', ["Hmm, bo'lar-bo'lmas yurish.", "Yarim-yorti o'ylabsan.", "Bu nima, chala yurishmi?", "Bo'shang. Bundan yaxshisini bilasan-ku."])} ${hang} ${better}`
+      : `${draw('gInacc', ["Yomon emas, lekin aniqroq yo'l bor edi.", "Bu ham o'tadi, lekin yanada yaxshisini topsa bo'lardi.", "Kichik noaniqlik, hechqisi yo'q."])} ${better}`) };
+    const big = r.grade === 'blunder';
+    const open = S
+      ? (big ? draw('sBlunder', ["Sen ahmoqmisan?! Qanaqa yurish bu?!", "G'irt to'poysan-ku, bilasanmi shuni?!", "Voy, boshim! Buni senga kim o'rgatgan?!", "Ko'zing qayerda, a?! Taxtaga qara!", "Shunaqa ham yurasanmi?! Uyalmaysanmi?!", "Miyang bilan o'yla, qo'ling bilan emas!", "Yana o'sha xato! Necha marta aytaman senga?!", "Bu shaxmat emas, bu bozor-ku!", "Ey, tavba! Bunaqa yurishni hatto boshlovchi ham qilmaydi!", "Nima, uxlab o'tiribsanmi?!"])
+             : draw('sMistake', ["Hoy, nima qilyapsan?!", "Yomon! Juda yomon!", "Bunaqa bo'shang yurishni ko'rmaganman!", "Shoshma deb aytdim-ku senga!", "Yo'q, bu yaramaydi!", "O'ylamay yurding, ko'rinib turibdi!"]))
+      : (big ? draw('gBlunder', ["Voy, bu jiddiy xato bo'ldi. Lekin qo'rqmang, bundan o'rganamiz.", "Hechqisi yo'q, xato hammada bo'ladi. Keling, ko'rib chiqamiz.", "To'xtang, bir lahza. Bu yurish yaxshi emas, sababini tushuntiraman."])
+             : draw('gMistake', ["Bu yurish unchalik yaxshi emas.", "Hmm, bu yerda yaxshiroq yo'l bor edi.", "Bir oz shoshildingiz."]));
+    const tail = S
+      ? (big || true ? draw('sUndo', ["Qaytar! O'ylab yur!", "Ortga qaytar va yana o'yla!", "Qaytar dedim! Bu safar boshing bilan o'yla!", "Qayta yur. Va diqqat bilan!"]) : '')
+      : draw('gUndo', ["Keling, ortga qaytamiz va qaytadan o'ylaymiz. Siz uddalaysiz!", "Qaytaramiz. Siz bundan ham yaxshi o'ynay olasiz!", "Ortga qaytaramiz. Har bir chempion shunday xatolardan o'sgan."]);
+    return { emo: S ? 'angry' : 'calm', undo: big || S, text: tidy(`${open} ${hang} ${threat} ${better} ${(big || S) ? tail : draw('gMotiv', ["Davom eting, keyingi yurishda e'tiborli bo'ling.", "Siz o'rganyapsiz, bu eng muhimi."])}`) };
   }
-  // after the opponent's move: what does it threaten?
+  // after the opponent's move: only when there is real danger
   oppMove(c, myColor, m) {
-    const h = hanging(c, myColor), chk = c.inCheck();
-    const what = moveWords(c, m);
-    if (chk) return tidy(`${draw('oppChk', ["Raqib shoh berdi.", "Diqqat, shohingizga shoh berildi."])} ${draw('oppChk2', ["Shohni qochirish, to'sish yoki hujum qilgan donani olish mumkin. Qaysi biri yaxshi — hozir ko'ramiz.", "Uchta yo'l bor: qochish, to'sish yoki olish."])}`);
-    if (h.length) { const x = h[0]; return tidy(`${draw('oppTh', ["Raqibning rejasini ko'ring:", "Diqqat qiling:", "Raqib tahdid qilyapti:"])} ${MY[x.type]} ${sqName(x.sq)} katagida hujum ostida${x.gain >= VAL[x.type] ? ' va himoyasiz' : ''}. ${draw('oppTh2', ["Avval xavfni bartaraf qilamiz.", "Bunga javob berish kerak.", "Har yurishdan oldin shunday tahdidlarni tekshiring."])}`); }
-    if (m.flags & F_CAPTURE) return tidy(`${draw('oppCap', ["Raqib almashuvga bordi.", "Raqib donani oldi."])} ${draw('oppCap2', ["Endi qaytarib olishni o'ylaymiz.", "Javob qaytarish vaqti."])}`);
-    return Math.random() < 0.3 ? tidy(`${cap1(what)}. ${draw('oppQ', ["Raqib pozitsiyasini mustahkamlayapti.", "Bu yurishning maqsadi — markazga ta'sir qilish.", "Raqib rivojlanishni davom ettiryapti.", "Raqib yangi rejaga tayyorlanyapti."])}`) : null;
+    const S = this.strict, h = hanging(c, myColor);
+    if (c.inCheck()) return Math.random() < 0.6 ? (S ? draw('sChk', ["Shoh berdi! Uxlama, himoyalan!", "Ana, shohingga hujum! Endi nima qilasan?", "Shoh! Tez, lekin o'ylab javob ber!"]) : draw('gChk', ["Shohingizga shoh berildi. Xotirjam, yo'li bor.", "Shoh! Qochish, to'sish yoki olish — tanlang."])) : null;
+    if (h.length && h[0].gain >= 3) { const x = h[0]; return S ? tidy(`${draw('sTh', ["Qara!", "Ko'ryapsanmi?", "Hoy, ehtiyot bo'l!"])} ${cap1(SEN[x.type])} ${sqName(x.sq)} da hujum ostida. ${draw('sTh2', ["Ko'rmay qolsang, o'zingdan ko'r!", "Bunga javob ber!", "Endi ko'zingni och!"])}`)
+      : tidy(`${draw('gTh', ["Diqqat qiling:", "Bir narsaga e'tibor bering:"])} ${MY[x.type]} ${sqName(x.sq)} katagida hujum ostida.`); }
+    return null;
   }
-  hint(words, why) { return tidy(`Yordam: ${words}. ${why.join(' ')}`); }
   end(won) {
-    return won ? draw('endW', ["Tabriklayman! Bugun yaxshi o'ynadingiz. Asosiysi — har yurishni sabab bilan qildingiz.", "Barakalla! G'alaba. Endi bu partiyani yana bir bor ko'rib chiqing, qaysi yurishlar hal qildi?", "Yaxshi natija. Lekin esingizda bo'lsin: chempionlar ham har kuni o'rganadi."])
-      : draw('endL', ["Bugun yutqazdingiz, lekin har bir mag'lubiyat — dars. Xatolarimizni tahlil qilamiz.", "Tushkunlikka tushmang. Javohir Sindarov ham yutqazgan partiyalaridan o'rganib chempion bo'lgan.", "Natija emas, o'sish muhim. Keyingi partiyada shu xatolarni takrorlamaymiz."]);
+    const S = this.strict;
+    return won ? (S ? draw('sEndW', ["Hmm... Yutding. Yomon emas. Lekin hali o'rganadigan narsa ko'p!", "Ana, yutding! Ko'rdingmi, men senga bekorga baqirmagan ekanman.", "Yutding. Bugun xursandman, lekin buni hech kimga aytma!"]) : draw('gEndW', ["Tabriklayman! Siz ajoyib o'ynadingiz!", "Barakalla! Bu g'alaba — mehnatingiz samarasi.", "Zo'r! Men sizdan faxrlanaman. Shu ruhda davom eting!"]))
+      : (S ? draw('sEndL', ["Yutqazding. Yig'lama! Xatolaringdan o'rgan, ertaga yana kelasan!", "Ana ko'rdingmi? Gapimga quloq solmading. Ertaga yana dars!", "Mag'lubiyat. Lekin chempionlar ham yutqazgan. Ertaga qaytib kel!"]) : draw('gEndL', ["Hechqisi yo'q! Har bir mag'lubiyat — yangi dars. Ertaga yana o'ynaymiz.", "Tushkunlikka tushmang. Javohir Sindarov ham yutqazgan partiyalaridan o'rganib chempion bo'lgan.", "Siz kundan kunga o'sib boryapsiz. Bu eng muhimi!"]));
   }
 }

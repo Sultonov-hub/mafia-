@@ -55,12 +55,12 @@ export class Board3D {
     this.opt = opt; this.sfx = opt.sfx || { play() { } };
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.quality = opt.quality || 'mid';
-    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, { high: 1.75, mid: 1.35, low: 1 }[this.quality]));
-    r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.0; r.outputColorSpace = THREE.SRGBColorSpace;
+    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, { high: 2, mid: 2, low: 1.5 }[this.quality]));
+    r.toneMapping = THREE.NoToneMapping; r.outputColorSpace = THREE.SRGBColorSpace;
     this.scene = new THREE.Scene();
     this.scene.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
-    this.camera = new THREE.PerspectiveCamera(42, 1, 0.1, 200);
-    this.view = { az: 0, el: 0.92, dist: 12.2, side: 'w', targetAz: 0 };
+    this.camera = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
+    this.view = { az: 0, el: 1.0, dist: 17, side: 'w', targetAz: 0 };
     this.mats = makeMaterials();
     this.glowTex = glowTexture();
     this.tweens = []; this.fx = []; this.pieces = new Map(); this.speed = 1; this.t0 = performance.now();
@@ -82,27 +82,22 @@ export class Board3D {
       c.addPass(new OutputPass()); this.composer = c;
     } catch (e) { this.composer = null; }
   }
-  setQuality(q) { this.quality = q; this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, { high: 1.75, mid: 1.35, low: 1 }[q])); this.setupComposer(); this.resize(); }
+  setQuality(q) { this.quality = q; this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, { high: 2, mid: 2, low: 1.5 }[q])); this.setupComposer(); this.resize(); }
   resize() {
     const w = this.renderer.domElement.clientWidth || innerWidth, h = this.renderer.domElement.clientHeight || innerHeight;
     this.renderer.setSize(w, h, false); this.camera.aspect = w / h;
     if (this.composer) { this.composer.setPixelRatio(this.renderer.getPixelRatio()); this.composer.setSize(w, h); if (this.bloom) this.bloom.resolution.set(w * (this.quality === 'high' ? 0.5 : 0.35), h * (this.quality === 'high' ? 0.5 : 0.35)); }
     // fit the board: wider screens can come closer
-    this.view.dist = w / h > 1.5 ? 12.2 : w / h > 1 ? 13.2 : 17.5;
+    this.view.dist = w / h > 1.5 ? 18.6 : w / h > 1 ? 20 : 27;
     this.camera.updateProjectionMatrix();
   }
   /* ---------- world ---------- */
   buildWorld() {
     const s = this.scene;
     s.background = new THREE.Color(0x2a1d14);
-    s.add(new THREE.HemisphereLight(0xfff3e0, 0x3b2a1c, 0.7));
-    const key = this.key = new THREE.DirectionalLight(0xfff0dc, 2.1); key.position.set(3, 11, 7); s.add(key); s.add(key.target);
-    if (this.quality !== 'low') {
-      key.castShadow = true; key.shadow.mapSize.set(this.quality === 'high' ? 2048 : 1024, this.quality === 'high' ? 2048 : 1024);
-      const sc = key.shadow.camera; sc.left = -6; sc.right = 6; sc.top = 6; sc.bottom = -6; sc.near = 2; sc.far = 25; key.shadow.bias = -0.0008; key.shadow.normalBias = 0.02;
-      this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    }
-    const fill = new THREE.DirectionalLight(0xdfe8ff, 0.45); fill.position.set(-6, 6, -4); s.add(fill);
+    s.add(new THREE.HemisphereLight(0xffffff, 0x3a2a1c, 0.75));
+    const key = this.key = new THREE.DirectionalLight(0xfff6ea, 2.4); key.position.set(-5, 10, 8); s.add(key); s.add(key.target);
+    const fill = new THREE.DirectionalLight(0xffffff, 0.5); fill.position.set(-6, 6, -4); s.add(fill);
     // wooden table made of planks
     const tc = document.createElement('canvas'); tc.width = 1024; tc.height = 1024; const x = tc.getContext('2d');
     const planks = 6, ph = 1024 / planks;
@@ -113,21 +108,21 @@ export class Board3D {
     this.flames = []; this.armillary = new THREE.Group(); this.armillary.add(new THREE.Group(), new THREE.Group());
   }
   buildBoard() {
-    const s = this.scene, size = 1024, q = size / 8;
+    const s = this.scene, size = 2048, q = size / 8;
     const c = document.createElement('canvas'); c.width = c.height = size; const x = c.getContext('2d');
     for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) {
       const light = (r + f) % 2 === 1;
-      wood(x, f * q, (7 - r) * q, q, q, light ? '#e2c290' : '#7a4a2a', light ? 'rgba(150,100,50,' : 'rgba(40,18,6,', (r + f) % 4 < 2);
+      wood(x, f * q, (7 - r) * q, q, q, light ? '#e8cf9f' : '#6e3f1f', light ? 'rgba(160,110,60,' : 'rgba(30,12,4,', (r + f) % 4 < 2);
     }
-    x.strokeStyle = 'rgba(30,15,5,0.35)'; x.lineWidth = 1.5;
+    x.strokeStyle = 'rgba(30,15,5,0.35)'; x.lineWidth = 2;
     for (let i = 0; i <= 8; i++) { x.beginPath(); x.moveTo(i * q, 0); x.lineTo(i * q, size); x.stroke(); x.beginPath(); x.moveTo(0, i * q); x.lineTo(size, i * q); x.stroke(); }
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-    const top = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.MeshPhysicalMaterial({ map: tex, roughness: 0.4, clearcoat: 0.6, clearcoatRoughness: 0.35, envMapIntensity: 0.5 }));
+    const top = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, envMapIntensity: 0.35 }));
     top.rotation.x = -Math.PI / 2; top.position.y = 0.001; top.receiveShadow = true; s.add(top); this.boardTop = top;
     // frame: walnut with letters and numbers
     const fc = document.createElement('canvas'); fc.width = 1024; fc.height = 1024; const fx = fc.getContext('2d');
     wood(fx, 0, 0, 1024, 1024, '#c79a62', 'rgba(90,55,25,', true);
-    fx.fillStyle = '#3a2412'; fx.font = 'bold 30px Georgia, serif'; fx.textAlign = 'center'; fx.textBaseline = 'middle';
+    fx.fillStyle = '#2a170a'; fx.font = 'bold 34px Arial, sans-serif'; fx.textAlign = 'center'; fx.textBaseline = 'middle';
     const m = 1024 * 0.5 / 9.0, cell = (1024 - 2 * m) / 8;
     for (let i = 0; i < 8; i++) {
       const L = 'ABCDEFGH'[i], N = String(8 - i);
@@ -139,7 +134,7 @@ export class Board3D {
     const sideC = document.createElement('canvas'); sideC.width = 512; sideC.height = 64; wood(sideC.getContext('2d'), 0, 0, 512, 64, '#5a3520', 'rgba(25,10,3,', true);
     const stex = new THREE.CanvasTexture(sideC); stex.colorSpace = THREE.SRGBColorSpace;
     const sideM = new THREE.MeshStandardMaterial({ map: stex, roughness: 0.5 });
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(9.0, 0.6, 9.0), [sideM, sideM, new THREE.MeshPhysicalMaterial({ map: ftex, roughness: 0.4, clearcoat: 0.5 }), sideM, sideM, sideM]);
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(9.0, 0.6, 9.0), [sideM, sideM, new THREE.MeshStandardMaterial({ map: ftex, roughness: 0.55 }), sideM, sideM, sideM]);
     frame.position.y = -0.302; frame.receiveShadow = true; frame.castShadow = true; s.add(frame);
   }
   buildMarkers() {

@@ -11,7 +11,7 @@ export function makeMaterials() {
   for (const side of ['w', 'b']) {
     const W = side === 'w';
     m[side] = {
-      body: new THREE.MeshPhysicalMaterial({ color: W ? 0xe9dcc0 : 0x1d1b19, roughness: W ? 0.32 : 0.26, metalness: 0, clearcoat: W ? 0.5 : 0.8, clearcoatRoughness: 0.25, envMapIntensity: 0.8 }),
+      body: new THREE.MeshStandardMaterial({ color: W ? 0xf3ead6 : 0x232120, roughness: W ? 0.35 : 0.22, metalness: 0.05, envMapIntensity: W ? 0.7 : 1.2 }),
       eye: new THREE.MeshStandardMaterial({ color: W ? 0x3a2a1a : 0x050505, roughness: 0.3 }),
       glowHex: W ? 0xfff2c8 : 0xffd27a
     };
@@ -115,7 +115,6 @@ let shadowTex = null;
 export function makePiece(type, side, MATS) {
   const M = MATS[side];
   const g = MAKERS[type](M, side);
-  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
   if (!shadowTex) {
     const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
     const gr = x.createRadialGradient(32, 32, 6, 32, 32, 32); gr.addColorStop(0, 'rgba(0,0,0,0.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
@@ -123,6 +122,7 @@ export function makePiece(type, side, MATS) {
   }
   const sh = new THREE.Mesh(geo('shadow', () => new THREE.PlaneGeometry(0.85, 0.85)), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }));
   sh.rotation.x = -Math.PI / 2; sh.position.y = 0.004; g.add(sh); g.userData.shadow = sh;
+  g.scale.setScalar(1.22);   // classic tournament proportions: pieces are tall for the squares
   g.userData.type = type; g.userData.side = side;
   return g;
 }

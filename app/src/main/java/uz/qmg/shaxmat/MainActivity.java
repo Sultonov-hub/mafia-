@@ -53,6 +53,11 @@ public class MainActivity extends Activity {
         boolean finished; volatile boolean cancel;
         synchronized void add(float[] a) { parts.add(a); notifyAll(); }
         synchronized void finish() { finished = true; notifyAll(); }
+        // wait until the whole line is synthesized, so it plays without stops in the middle
+        synchronized void waitFinished(long ms) throws InterruptedException {
+            long until = System.currentTimeMillis() + ms;
+            while (!finished && !cancel) { long w = until - System.currentTimeMillis(); if (w <= 0) return; wait(Math.min(w, 200)); }
+        }
         synchronized float[] get(int i) throws InterruptedException {
             long until = System.currentTimeMillis() + 60000;
             while (i >= parts.size() && !finished && !cancel) { long w = until - System.currentTimeMillis(); if (w <= 0) return null; wait(Math.min(w, 500)); }
@@ -99,17 +104,21 @@ public class MainActivity extends Activity {
             AudioTrack t = null;
             try {
                 Gapiring g = gapi; int sr = g != null ? g.getSampleRate() : 24000;
+                c.waitFinished(7000);
+                if (tok != playToken) return;
                 int min = AudioTrack.getMinBufferSize(sr, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT);
                 t = new AudioTrack.Builder()
                         .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
                         .setAudioFormat(new AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_FLOAT).setSampleRate(sr).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
                         .setBufferSizeInBytes(Math.max(min, sr * 4 / 2)).setTransferMode(AudioTrack.MODE_STREAM).build();
-                track = t; t.play();
+                track = t; t.play(); started(id);
                 long frames = 0;
                 for (int i = 0; ; i++) {
                     if (tok != playToken) break;
                     float[] a = c.get(i); if (a == null) break;
                     for (int off = 0; off < a.length && tok == playToken; ) { int n = Math.min(4096, a.length - off); int w = t.write(a, off, n, AudioTrack.WRITE_NON_BLOCKING); if (w < 0) break; if (w == 0) { Thread.sleep(15); continue; } off += w; frames += w; }
+                    float[] gap = new float[sr / 8];
+                    for (int off = 0; off < gap.length && tok == playToken; ) { int w = t.write(gap, off, gap.length - off, AudioTrack.WRITE_NON_BLOCKING); if (w < 0) break; if (w == 0) { Thread.sleep(15); continue; } off += w; frames += w; }
                 }
                 // pad with silence so short clips pass the start threshold and the play head reaches the end
                 float[] pad = new float[Math.max(1024, t.getBufferSizeInFrames())];
@@ -214,6 +223,10 @@ public class MainActivity extends Activity {
         ttsState = "none";
     }
 
+    private void started(String id) {
+        final String js = "window.__ttsStart&&window.__ttsStart('" + id.replace("'", "") + "')";
+        runOnUiThread(() -> web.evaluateJavascript(js, null));
+    }
     private void done(String id) {
         final String js = "window.__ttsDone&&window.__ttsDone('" + id.replace("'", "") + "')";
         runOnUiThread(() -> web.evaluateJavascript(js, null));

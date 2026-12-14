@@ -5,7 +5,7 @@ import { Board3D } from './board3d.js';
 import { Sfx } from './sfx.js';
 import { Speech } from './speech.js';
 import { Commentary, newsReport, openingName, NAME, ACC } from './talk.js';
-import { Teacher, reasons, moveWords } from './coach.js';
+import { Teacher, reasons, moveWords, hanging } from './coach.js';
 import { CHAMPIONS } from './champions.js';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -63,7 +63,7 @@ function rate(score, oppElo) { const exp = 1 / (1 + Math.pow(10, (oppElo - P.rat
 /* ================= voice and subtitles ================= */
 // who: A Azamat (man), B Dilnoza (woman), T teacher, N news anchor
 const WHO = { A: { name: 'AZAMAT — sharhlovchi', voice: 'm1' }, B: { name: 'DILNOZA — sharhlovchi', voice: 'f1' }, T: { name: 'USTOZ', voice: 'm1' }, N: { name: 'QMG TV — DIKTOR', voice: 'f1' } };
-const MANNER = { excited: 'hurried', joking: 'joking', sarcastic: 'sceptical', angry: 'angry', annoyed: 'irritated', thinking: 'curious', calm: 'calm', friendly: 'friendly', grateful: 'grateful', surprised: 'curious', happy: 'joking', curious: 'curious' };
+const MANNER = { excited: 'warm', joking: 'joking', sarcastic: 'sceptical', angry: 'angry', annoyed: 'irritated', thinking: 'curious', calm: 'calm', friendly: 'friendly', grateful: 'grateful', surprised: 'curious', happy: 'joking', curious: 'curious' };
 const LETTER = { a: 'a', b: 'be', c: 'se', d: 'de', e: 'e', f: 'ef', g: 'je', h: 'ash' };
 function sayable(t) { return String(t).replace(/\b([a-h])([1-8])\b/g, (m, l, n) => LETTER[l] + ' ' + n); }
 let Q = [], talking = false, subTimer = null;
@@ -87,14 +87,14 @@ function nextLine() {
   const l = Q.shift();
   if (!l) { talking = false; sfx.duck(false); return; }
   talking = true; sfx.duck(true);
-  showSub(l);
-  // prepare the next line while this one is spoken
-  if (Q[0] && canTalk()) speech.prefetch(sayable(Q[0].text), voiceFor(Q[0]));
-  let finished = false;
-  const done = () => { if (finished) return; finished = true; clearTimeout(guard); setTimeout(() => { hideSub(); nextLine(); }, 350); };
-  const guard = setTimeout(done, Math.min(45000, l.text.length * 230 + 9000));
-  if (canTalk()) speech.say(sayable(l.text), voiceFor(l), done);
-  else { clearTimeout(guard); setTimeout(done, Math.max(2200, l.text.length * 60)); }
+  // prepare the next two lines while this one is spoken, so they start without waiting
+  if (canTalk()) for (const n of Q.slice(0, 2)) speech.prefetch(sayable(n.text), voiceFor(n));
+  let finished = false, shown = false, guard = null;
+  const show = () => { if (shown) return; shown = true; showSub(l); guard = setTimeout(done, Math.min(45000, l.text.length * 120 + 6000)); };
+  const done = () => { if (finished) return; finished = true; clearTimeout(guard); clearTimeout(late); show(); setTimeout(() => { hideSub(); nextLine(); }, 300); };
+  const late = setTimeout(show, 8000);   // if the voice never reports its start, show the text anyway
+  if (canTalk()) speech.say(sayable(l.text), voiceFor(l), done, show);
+  else { show(); clearTimeout(guard); clearTimeout(late); setTimeout(done, Math.max(2200, l.text.length * 60)); }
 }
 function showSub(l) {
   const s = $('#sub'); s.className = 'show ' + l.who;
@@ -246,7 +246,7 @@ function newGame(o) {
   G.advice = null;
   $('[data-a=undo]').classList.toggle('hide', G.mode === 'champ');
   updateHud(); sfx.startMusic('calm');
-  if (G.mode === 'teach') say([{ who: 'T', text: teacher.hello(S.name), emo: S.strict ? 'annoyed' : 'friendly' }], 3);
+  if (G.mode === 'teach') say([{ who: 'T', text: teacher.hello(), emo: S.strict ? 'annoyed' : 'friendly' }], 3);
   else {
     const fav = G.mode === 'pvp' ? pick([callName(G.pl.w), callName(G.pl.b)]) : callName(G.pl.w.human ? G.pl.w : G.pl.b);
     say(comm.start({ w: callName(G.pl.w), b: callName(G.pl.b), fav: fav === 'Siz' ? 'mehmonimiz' : fav }), 2);
@@ -280,7 +280,7 @@ async function analyse() {
 async function analysisNow() { if (G.an && G.an.ply === G.plies) return G.an; return await analyse(); }
 
 // the coach looks deeper than any bot level and shows the best move with its reasons
-async function coachAdvise(repeat) {
+async function coachAdvise(how) {   // 'silent': just study the position; true: the student asked for help
   const gen = G.gen, ply = G.plies, side = sideOf();
   const r = await think(G.chess, { depth: 14, time: 1800 });
   if (!G || G.gen !== gen || G.plies !== ply || !r.move) return;
@@ -289,16 +289,16 @@ async function coachAdvise(repeat) {
   const sc = (side === 'w' ? r.score : -r.score) / 100;
   const why = reasons(G.chess, m, sc, G.plies), words = moveWords(G.chess, m);
   G.advice = { ply, from: m.from, to: m.to, words, why };
+  if (how === 'silent') return;
   board.clearArrows(); board.arrow(m.from, m.to, 0x2e9e4f);
-  await waitTalk(8000); if (!G || G.gen !== gen || G.plies !== ply) return;
-  say([{ who: 'T', text: repeat ? teacher.hint(words, why) : teacher.advise(words, why, sc), emo: 'calm' }], 3);
+  say([{ who: 'T', text: teacher.hint(words, why), emo: S.strict ? 'annoyed' : 'friendly' }], 3);
 }
 async function turn() {
   if (!G || G.over) return;
   updateHud();
   const p = cur();
   if (G.mode === 'pvp' && S.rot) board.setSide(sideOf());
-  if (p.human) { if (G.mode === 'teach') coachAdvise(); return; }          // wait for taps
+  if (p.human) { if (G.mode === 'teach') coachAdvise('silent'); return; }          // wait for taps
   // the bot plays: keep the talk in step first
   G.busy = true; const gen = G.gen;
   $(sideOf() === 'w' ? '#pW .cap' : '#pB .cap').insertAdjacentHTML('beforeend', '<span class="think"> o\'ylayapti…</span>');
@@ -381,14 +381,16 @@ async function teacherReact(m, side, before, after, swing, wasBest, bestText, ev
   const human = G.pl[side].human;
   if (!human) { const t = teacher.oppMove(G.chess, side === 'w' ? BLACK : 0, m); if (t) say([{ who: 'T', text: t, emo: 'thinking' }], 2); return; }
   const adv = G.advice && G.advice.ply === G.plies - 1 ? G.advice : null;
-  const r = { best: bestText, bestWhy: adv && !wasBest ? adv.why.join(' ') : '' };
+  const r = { best: bestText, bestWhy: adv && !wasBest ? (adv.why[0] || '') : '' };
   r.grade = wasBest || swing > -0.3 ? (wasBest ? 'best' : 'ok') : swing > -0.9 ? 'inaccuracy' : swing > -2.2 ? 'mistake' : 'blunder';
+  if (r.grade !== 'best' && r.grade !== 'ok') { const hg = hanging(G.chess, side === 'w' ? 0 : BLACK).find(x => x.gain >= 2); if (hg) r.hang = hg; }
   if (r.grade !== 'best' && r.grade !== 'ok' && after && after.best) {
     const tm = G.chess.find(after.best.from, after.best.to, after.best.promo);
     if (tm) {
       r.threat = moveWords(G.chess, tm);
+      if (tm.cap) r.threatCap = typeOf(tm.cap);
+      G.chess.make(tm); r.threatCheck = G.chess.inCheck(); G.chess.unmake();
       const osc = (side === 'w' ? -after.score : after.score);
-      r.threatWhy = reasons(G.chess, tm, osc, G.plies).join(' ');
       if (osc > 50) r.mate = true;
     }
   }
@@ -400,8 +402,7 @@ async function teacherReact(m, side, before, after, swing, wasBest, bestText, ev
     await waitTalk(20000);
     if (!G) return;
     G.chess.unmake(); G.sans.pop(); G.plies--; G.last = null; board.setPosition(G.chess); if (before) { G.an = before; G.evalW = before.score; }
-    if (adv) board.arrow(adv.from, adv.to, 0x2e9e4f);
-    toast("Ustoz yurishni qaytardi — strelkaga qarang");
+    toast("Ustoz yurishni qaytardi — qaytadan o'ylang");
     updateHud(); G.busy = false;
     throw 'undone';   // stops the rest of play()
   }

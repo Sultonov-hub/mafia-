@@ -7,7 +7,10 @@ export class Speech {
     this.native = window.NativeTTS || null;
     this.mode = 'all'; // all | host | off
     this.cb = {}; this.n = 0; this.webVoice = null;
-    window.__ttsDone = id => { const f = this.cb[id]; delete this.cb[id]; if (f) f(); };
+    this.st = {};
+    window.__ttsDone = id => { const st = this.st[id]; delete this.st[id]; if (st) st(); const f = this.cb[id]; delete this.cb[id]; if (f) f(); };
+    // the phone tells us the moment the voice really starts: the subtitle appears exactly then
+    window.__ttsStart = id => { const f = this.st[id]; delete this.st[id]; if (f) f(); };
     this.web = !this.native && typeof speechSynthesis !== 'undefined';
     if (this.web) {
       const pick = () => { try { const v = speechSynthesis.getVoices(); this.webVoice = v.find(x => /^uz/i.test(x.lang)) || null; } catch (e) { } };
@@ -25,17 +28,20 @@ export class Speech {
     return speakNumbers(String(t).replace(/[«»"“”]/g, '').replace(/[ʻ‘’`ʼ]/g, "'").replace(/ — /g, ', ').replace(/—/g, ', ').replace(/…(?=\s+[a-zʻ'])/g, ',').replace(/…/g, '.').replace(/×2/g, ' ikki barobar').replace(/\s+/g, ' ').trim());
   }
   // v = { pitch, rate }
-  say(text, v, done) {
+  say(text, v, done, start) {
     const id = 'u' + (++this.n);
     if (done) this.cb[id] = done;
     const t = this.clean(text);
     if (this.native) {
       try {
+        const gap = this.native.engine && this.native.engine() === 'gapiring';
+        if (start) { if (gap && this.native.speak2 && v.voice) this.st[id] = start; else start(); }
         if (this.native.speak2 && v.voice) this.native.speak2(t, v.voice, v.role || 'emotional', v.manner || '', v.pitch, v.rate, id);
         else this.native.speak(t, v.pitch, v.rate, id, false);
         return id;
       } catch (e) { window.__ttsDone(id); return null; }
     }
+    if (start) start();
     if (this.web && this.webVoice) {
       try {
         const u = new SpeechSynthesisUtterance(t); u.voice = this.webVoice; u.lang = this.webVoice.lang; u.pitch = Math.max(0, Math.min(2, v.pitch)); u.rate = v.rate;
@@ -49,7 +55,7 @@ export class Speech {
     if (!this.native || !this.native.prefetch || !v || !v.voice) return;
     try { this.native.prefetch(this.clean(text), v.voice, v.role || 'emotional', v.manner || ''); } catch (e) { }
   }
-  stop() { this.cb = {}; if (this.native) { try { this.native.stop(); } catch (e) { } } else if (this.web) { try { speechSynthesis.cancel(); } catch (e) { } } }
+  stop() { this.cb = {}; this.st = {}; if (this.native) { try { this.native.stop(); } catch (e) { } } else if (this.web) { try { speechSynthesis.cancel(); } catch (e) { } } }
   engine() { if (this.native && this.native.engine) { try { return this.native.engine(); } catch (e) { } } return this.status(); }
   retry() { if (this.native) try { this.native.retry(); } catch (e) { } }
   openSettings() { if (this.native) try { this.native.openTtsSettings(); } catch (e) { } }

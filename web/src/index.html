@@ -92,14 +92,16 @@ input[type=range]{width:160px;accent-color:#f2c96a}
 .ib{width:44px;height:44px;border-radius:50%;background:#0b0912cc;border:1px solid #ffffff22;font-size:19px;display:flex;align-items:center;justify-content:center}
 .ib:active{transform:scale(.92)}
 #moves{position:absolute;top:12px;left:50%;transform:translateX(-50%);font-size:12px;color:#d9cfb9;background:#0008;padding:4px 10px;border-radius:12px;max-width:30vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#sub{position:absolute;left:50%;bottom:10px;transform:translateX(-50%) translateY(20px);width:min(78vw,760px);padding:10px 16px 11px;border-radius:14px;background:linear-gradient(180deg,#120e1ae6,#0a0810f0);border:1px solid #ffffff1f;opacity:0;transition:.3s;pointer-events:none}
-#sub.show{opacity:1;transform:translateX(-50%)}
-#sub .who{font-size:12px;font-weight:700;letter-spacing:.08em;margin-bottom:3px;display:flex;align-items:center;gap:6px}
+#sub{position:absolute;left:62px;bottom:10px;transform:translateY(12px);width:min(19vw,250px);padding:8px 11px 9px;border-radius:12px;background:linear-gradient(180deg,#120e1ae6,#0a0810f0);border:1px solid #ffffff1f;opacity:0;transition:.3s;pointer-events:none}
+#sub.show{opacity:1;transform:none}
+@media (max-aspect-ratio:4/3){#sub{left:50%;width:86vw;transform:translateX(-50%);bottom:8px}#sub.show{transform:translateX(-50%)}}
+#sub .who{font-size:10.5px;font-weight:700;letter-spacing:.08em;margin-bottom:3px;display:flex;align-items:center;gap:6px}
 #sub .who .dot{width:8px;height:8px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor}
-#sub .txt{font-size:15px;line-height:1.38}
+#sub .txt{font-size:12.5px;line-height:1.35;max-height:58vh;overflow:hidden}
 #sub.A .who{color:#7fd4ff}#sub.B .who{color:#ff8fc8}#sub.T .who{color:#ff6a4a}#sub.T{border-color:#ff6a4a66}#sub.N .who{color:#ffd24a}
-#toast{position:absolute;top:56px;left:50%;transform:translateX(-50%);padding:8px 16px;border-radius:20px;background:#f2c96a;color:#1a1206;font-weight:700;font-size:14px;opacity:0;transition:.3s;pointer-events:none}
+#toast{position:absolute;top:96px;left:62px;width:min(19vw,250px);padding:6px 10px;border-radius:10px;background:#f2c96a;color:#1a1206;font-weight:700;font-size:12px;line-height:1.3;opacity:0;transition:.3s;pointer-events:none}
 #toast.show{opacity:1}
+@media (max-aspect-ratio:4/3){#toast{left:50%;width:auto;transform:translateX(-50%);top:56px}}
 /* promotion */
 #promo .card{text-align:center}
 #promo .ps{display:flex;gap:12px;justify-content:center;margin-top:10px}
@@ -133,7 +135,7 @@ input[type=range]{width:160px;accent-color:#f2c96a}
 #news .trophy{font-size:min(10vw,12vh);animation:fadeup .6s .4s both;filter:drop-shadow(0 0 20px #ffd24a)}
 .confetti{position:absolute;width:9px;height:14px;top:-20px;animation:fall linear forwards}
 @keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
-@media (max-height:420px){.pcard{font-size:11px}.pcard .av{width:28px;height:28px}.ib{width:38px;height:38px;font-size:16px}#sub .txt{font-size:13.5px}}
+@media (max-height:420px){.pcard{font-size:11px}.pcard .av{width:28px;height:28px}.ib{width:38px;height:38px;font-size:16px}#sub .txt{font-size:11.5px}}
 </style>
 </head>
 <body>
@@ -160,7 +162,7 @@ input[type=range]{width:160px;accent-color:#f2c96a}
     <button class="mbtn" data-a="bot"><i>🤖</i><span>Bot bilan o'ynash<small>6 ta qiyinchilik darajasi</small></span></button>
     <button class="mbtn" data-a="pvp"><i>👥</i><span>Ikki kishi<small>Bitta telefonda do'stingiz bilan</small></span></button>
     <button class="mbtn" data-a="champ"><i>👑</i><span>Jahon chempionati<small>19 jahon chempioni — Steynitsdan Javohir Sindarovgacha</small></span></button>
-    <button class="mbtn" data-a="teach"><i>🧑‍🏫</i><span>Ustoz bilan o'rganish<small>Ustoz har yurishni ko'rsatadi va sababini tushuntiradi</small></span></button>
+    <button class="mbtn" data-a="teach"><i>🧑‍🏫</i><span>Ustoz bilan o'rganish<small>O'zingiz yurasiz, ustoz kuzatadi va xatoni tushuntiradi</small></span></button>
     <button class="mbtn" data-a="settings"><i>⚙️</i><span>Sozlamalar</span></button>
   </div>
   <div id="wallet"><span id="wRate">🏅 800</span></div>
@@ -193,7 +195,7 @@ input[type=range]{width:160px;accent-color:#f2c96a}
   <div class="row"><label>Ismingiz</label><input type="text" id="sName" maxlength="20"></div>
   <div class="row"><label>2-o'yinchi ismi</label><input type="text" id="sName2" maxlength="20"></div>
   <div class="row"><label>Sharhlovchilar</label><div class="chips" id="sComm"><button class="chip" data-v="on">Yoqilgan</button><button class="chip" data-v="few">Kamroq</button><button class="chip" data-v="off">O'chiq</button></div></div>
-  <div class="row"><label>Ustoz fe'li</label><div class="chips" id="sStrict"><button class="chip" data-v="1">Talabchan (xatoni qaytaradi)</button><button class="chip" data-v="0">Yumshoq</button></div></div>
+  <div class="row"><label>Ustoz fe'li</label><div class="chips" id="sStrict"><button class="chip" data-v="1">Jahldor, qattiqqo'l</button><button class="chip" data-v="0">Mehribon</button></div></div>
   <div class="row"><label>Grafika sifati</label><div class="chips" id="sQual"><button class="chip" data-v="high">Yuqori</button><button class="chip" data-v="mid">O'rta</button><button class="chip" data-v="low">Past</button></div></div>
   <div class="row"><label>Animatsiya tezligi</label><div class="chips" id="sSpeed"><button class="chip" data-v="0.7">Sekin</button><button class="chip" data-v="1">Oddiy</button><button class="chip" data-v="1.6">Tez</button></div></div>
   <div class="row"><label>Ikki kishida kamera aylansin</label><div class="chips" id="sRot"><button class="chip" data-v="1">Ha</button><button class="chip" data-v="0">Yo'q</button></div></div>
