@@ -1,0 +1,22 @@
+name: Publish Shaxmat 3D APK
+on:
+  push:
+    branches: [shaxmat-apk]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Join parts
+        run: |
+          cat parts/apk.part* > Shaxmat3D.apk
+          echo "$(cat parts/SHA256)  Shaxmat3D.apk" | sha256sum -c
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: shaxmat-2.0
+          name: Shaxmat 3D 2.0
+          prerelease: true
+          make_latest: false
+          files: Shaxmat3D.apk
