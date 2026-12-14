@@ -18,7 +18,14 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import android.media.AudioAttributes;
+import android.media.AudioFormat;
+import android.media.AudioTrack;
 import java.util.Locale;
 import kotlin.Unit;
 import uz.gapi.gapiring.Gapiring;
@@ -33,6 +40,96 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> fileCb;
     private volatile Gapiring gapi;
     private volatile String gapiState = "init";
+    // Gapiring pipeline: one thread synthesizes (also ahead of time), another plays — so the next line is ready when the current one ends
+    private final ExecutorService synthQ = Executors.newSingleThreadExecutor();
+    private final ExecutorService playQ = Executors.newSingleThreadExecutor();
+    private final HashMap<String, Clip> clips = new HashMap<>();
+    private volatile int playToken = 0;
+    private volatile AudioTrack track;
+    private volatile Clip curClip;
+
+    static final class Clip {
+        final ArrayList<float[]> parts = new ArrayList<>();
+        boolean finished; volatile boolean cancel;
+        synchronized void add(float[] a) { parts.add(a); notifyAll(); }
+        synchronized void finish() { finished = true; notifyAll(); }
+        synchronized float[] get(int i) throws InterruptedException {
+            long until = System.currentTimeMillis() + 60000;
+            while (i >= parts.size() && !finished && !cancel) { long w = until - System.currentTimeMillis(); if (w <= 0) return null; wait(Math.min(w, 500)); }
+            return i < parts.size() ? parts.get(i) : null;
+        }
+    }
+    private static List<String> sentences(String t) {
+        ArrayList<String> out = new ArrayList<>(); StringBuilder cur = new StringBuilder();
+        for (String s : t.split("(?<=[.!?…])\\s+")) {
+            if (cur.length() > 0) cur.append(' ');
+            cur.append(s);
+            if (cur.length() >= 30) { out.add(cur.toString()); cur.setLength(0); }
+        }
+        if (cur.length() > 0) { if (!out.isEmpty() && cur.length() < 12) out.set(out.size() - 1, out.get(out.size() - 1) + " " + cur); else out.add(cur.toString()); }
+        return out;
+    }
+    private float[] synth(Gapiring g, String s, String voice, String role, String manner) {
+        String m = manner == null || manner.isEmpty() ? null : manner;
+        try { return g.speak(s, voice, role, m, 1, null, false, false); }
+        catch (Throwable t) { try { return g.speak(s, voice, role, null, 1, null, false, false); } catch (Throwable t2) { return null; } }
+    }
+    private Clip clipFor(String text, String voice, String role, String manner) {
+        String key = voice + "|" + role + "|" + manner + "|" + text;
+        synchronized (clips) {
+            Clip c = clips.remove(key);
+            if (c != null && !c.cancel) return c;
+        }
+        return startClip(key, text, voice, role, manner, false);
+    }
+    private Clip startClip(String key, String text, String voice, String role, String manner, boolean store) {
+        final Clip c = new Clip();
+        if (store) synchronized (clips) { if (clips.containsKey(key)) return clips.get(key); if (clips.size() > 12) clips.clear(); clips.put(key, c); }
+        final Gapiring g = gapi;
+        synthQ.execute(() -> {
+            try { for (String s : sentences(text)) { if (c.cancel || g == null) break; float[] a = synth(g, s, voice, role, manner); if (a != null) c.add(a); } }
+            finally { c.finish(); }
+        });
+        return c;
+    }
+    private void playClip(final Clip c, final String id) {
+        final int tok = ++playToken;
+        Clip old = curClip; if (old != null && old != c) old.cancel = true; curClip = c;
+        playQ.execute(() -> {
+            AudioTrack t = null;
+            try {
+                Gapiring g = gapi; int sr = g != null ? g.getSampleRate() : 24000;
+                int min = AudioTrack.getMinBufferSize(sr, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT);
+                t = new AudioTrack.Builder()
+                        .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                        .setAudioFormat(new AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_FLOAT).setSampleRate(sr).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+                        .setBufferSizeInBytes(Math.max(min, sr * 4 / 2)).setTransferMode(AudioTrack.MODE_STREAM).build();
+                track = t; t.play();
+                long frames = 0;
+                for (int i = 0; ; i++) {
+                    if (tok != playToken) break;
+                    float[] a = c.get(i); if (a == null) break;
+                    for (int off = 0; off < a.length && tok == playToken; ) { int n = Math.min(4096, a.length - off); int w = t.write(a, off, n, AudioTrack.WRITE_NON_BLOCKING); if (w < 0) break; if (w == 0) { Thread.sleep(15); continue; } off += w; frames += w; }
+                }
+                // pad with silence so short clips pass the start threshold and the play head reaches the end
+                float[] pad = new float[Math.max(1024, t.getBufferSizeInFrames())];
+                for (int off = 0; off < pad.length && tok == playToken; ) { int w = t.write(pad, off, pad.length - off, AudioTrack.WRITE_NON_BLOCKING); if (w < 0) break; if (w == 0) { Thread.sleep(15); continue; } off += w; }
+                long guard = System.currentTimeMillis() + frames * 1000L / sr + 3000;
+                while (tok == playToken && (t.getPlaybackHeadPosition() & 0xffffffffL) < frames && System.currentTimeMillis() < guard) Thread.sleep(25);
+            } catch (Throwable ignored) {
+            } finally {
+                if (t != null) { try { t.stop(); } catch (Throwable ignored) { } try { t.release(); } catch (Throwable ignored) { } }
+                if (track == t) track = null;
+                done(id);
+            }
+        });
+    }
+    private void stopGapi() {
+        playToken++;
+        Clip old = curClip; if (old != null) old.cancel = true;
+        synchronized (clips) { for (Clip c : clips.values()) c.cancel = true; clips.clear(); }
+        AudioTrack t = track; if (t != null) { try { t.pause(); t.flush(); } catch (Throwable ignored) { } }
+    }
 
     @Override
     protected void onCreate(Bundle state) {
@@ -137,14 +234,16 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void speak2(String text, String voice, String role, String manner, float pitch, float rate, String id) {
             Gapiring g = gapi;
             if (g != null && "uz".equals(gapiState)) {
-                try {
-                    g.play(text, voice, role, manner, 1, null, false, false, () -> { done(id); return Unit.INSTANCE; });
-                    return;
-                } catch (Throwable t) {
-                    try { g.play(text, voice, role, null, 1, null, false, false, () -> { done(id); return Unit.INSTANCE; }); return; } catch (Throwable ignored) { }
-                }
+                AudioTrack t = track; playToken++; if (t != null) { try { t.pause(); t.flush(); } catch (Throwable ignored) { } }
+                playClip(clipFor(text, voice, role, manner), id);
+                return;
             }
             speak(text, pitch, rate, id, false);
+        }
+        // synthesize a line in advance while another one is still playing
+        @JavascriptInterface public void prefetch(String text, String voice, String role, String manner) {
+            if (gapi == null || !"uz".equals(gapiState)) return;
+            startClip(voice + "|" + role + "|" + manner + "|" + text, text, voice, role, manner, true);
         }
         @JavascriptInterface public void speak(String text, float pitch, float rate, String id, boolean flush) {
             if (tts == null || !"uz".equals(ttsState)) { done(id); return; }
@@ -152,7 +251,7 @@ public class MainActivity extends Activity {
             tts.setSpeechRate(rate);
             tts.speak(text, flush ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD, new Bundle(), id);
         }
-        @JavascriptInterface public void stop() { if (tts != null) tts.stop(); Gapiring g = gapi; if (g != null) try { g.stop(); } catch (Throwable ignored) { } }
+        @JavascriptInterface public void stop() { if (tts != null) tts.stop(); stopGapi(); }
         @JavascriptInterface public void retry() { triedRh = false; ttsState = "init"; try { tts.shutdown(); } catch (Exception ignored) { } runOnUiThread(() -> initTts(null)); }
         @JavascriptInterface public void openTtsSettings() {
             runOnUiThread(() -> {
@@ -202,13 +301,13 @@ public class MainActivity extends Activity {
     }
 
     @Override
-    protected void onPause() { super.onPause(); web.onPause(); if (tts != null) tts.stop(); Gapiring g = gapi; if (g != null) try { g.stop(); } catch (Throwable ignored) { } }
+    protected void onPause() { super.onPause(); web.onPause(); if (tts != null) tts.stop(); stopGapi(); }
 
     @Override
     protected void onResume() { super.onResume(); web.onResume(); immersive(); }
 
     @Override
-    protected void onDestroy() { if (tts != null) tts.shutdown(); Gapiring g = gapi; if (g != null) try { g.close(); } catch (Throwable ignored) { } super.onDestroy(); }
+    protected void onDestroy() { if (tts != null) tts.shutdown(); stopGapi(); synthQ.shutdownNow(); playQ.shutdownNow(); Gapiring g = gapi; if (g != null) try { g.close(); } catch (Throwable ignored) { } super.onDestroy(); }
 
     @Override
     public void onBackPressed() {
