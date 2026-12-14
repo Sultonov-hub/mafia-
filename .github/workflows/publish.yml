@@ -11,13 +11,13 @@ jobs:
       - uses: actions/checkout@v4
       - name: Join parts
         run: |
-          cat parts/apk.part* > Orion_AI_3.0.apk
-          echo "$(cat parts/SHA256)  Orion_AI_3.0.apk" | sha256sum -c
-          ls -la Orion_AI_3.0.apk
+          cat parts/apk.part* > Orion_AI_3.1.apk
+          echo "$(cat parts/SHA256)  Orion_AI_3.1.apk" | sha256sum -c
+          ls -la Orion_AI_3.1.apk
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: orion-3.0
-          name: Orion AI 3.0
+          tag_name: orion-3.1
+          name: Orion AI 3.1
           prerelease: true
           make_latest: false
-          files: Orion_AI_3.0.apk
+          files: Orion_AI_3.1.apk
