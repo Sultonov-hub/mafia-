@@ -44,6 +44,13 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .mbtn i{font-style:normal;font-size:1.3em;width:1.6em;text-align:center}
 .mbtn small{display:block;font-size:.62em;color:#b9ad96}
 .credit{position:absolute;right:14px;bottom:10px;font-size:11px;color:#8d8576;text-align:right}
+#wallet{position:absolute;right:16px;top:14px;display:flex;gap:10px}
+#wallet span{background:#0b0912cc;border:1px solid #f2c96a66;border-radius:20px;padding:6px 14px;font-weight:700;color:#f2c96a;font-size:min(2.2vw,2.8vh)}
+.sk{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:#ffffff08;border:1px solid #ffffff14}
+.sk.eq{border-color:#f2c96a;background:#f2c96a14}
+.sk .orb{width:34px;height:34px;border-radius:50%;flex:none;box-shadow:0 0 16px currentColor}
+.sk .tx{flex:1;font-size:14px}.sk .tx small{display:block;color:#a99f8b;font-size:12px;margin-top:2px}
+.sk .btn{padding:7px 12px;font-size:13px}
 #crown{color:#f2c96a;font-size:min(2.2vw,2.6vh);margin-bottom:.6vh}
 /* ---------- sheets ---------- */
 .sheet{position:fixed;inset:0;z-index:40;background:#000a;display:flex;align-items:center;justify-content:center}
@@ -154,8 +161,10 @@ input[type=range]{width:160px;accent-color:#f2c96a}
     <button class="mbtn" data-a="pvp"><i>👥</i><span>Ikki kishi<small>Bitta telefonda do'stingiz bilan</small></span></button>
     <button class="mbtn" data-a="champ"><i>👑</i><span>Jahon chempionati<small>Xalqaro shaxmat toji uchun kurash</small></span></button>
     <button class="mbtn" data-a="teach"><i>🧑‍🏫</i><span>Ustoz bilan o'rganish<small>Qattiqqo'l Ustoz Qahhor</small></span></button>
+    <button class="mbtn" data-a="shop"><i>⚔️</i><span>Jang do'koni<small>Olov, Muz, Chaqmoq, Soya, Oltin zarbalar</small></span></button>
     <button class="mbtn" data-a="settings"><i>⚙️</i><span>Sozlamalar</span></button>
   </div>
+  <div id="wallet"><span id="wCoins">🪙 0</span><span id="wRate">🏅 800</span></div>
   <div class="credit">QMG Studio &amp; Orion AI<br>Ovoz: Gapiring v2 — islomov, CC BY 4.0</div>
 </div>
 
@@ -173,12 +182,29 @@ input[type=range]{width:160px;accent-color:#f2c96a}
   <div class="btns"><button class="btn" data-a="close">Orqaga</button><button class="btn" data-a="reset">Qaytadan boshlash</button><button class="btn main" data-a="start">Bosqichni boshlash</button></div>
 </div></div>
 
+<div id="shop" class="sheet hide"><div class="card">
+  <h2>⚔️ Jang do'koni <span id="shopCoins" style="float:right;font-size:17px">🪙 0</span></h2>
+  <div class="note">Tanlangan zarba sizning qo'shiningiz har bir hujumida ishlaydi: dushman qanday yo'q bo'lishi shunga bog'liq. Tanga g'alaba, olingan donalar va kundalik sovg'a uchun beriladi.</div>
+  <div id="shopList" class="ladder"></div>
+  <div class="btns"><button class="btn main" data-a="close">Yopish</button></div>
+</div></div>
+
+<div id="daily" class="sheet hide"><div class="card" style="text-align:center">
+  <h2>🎁 Kundalik sovg'a</h2>
+  <div style="font-size:54px;margin:6px 0">🪙</div>
+  <div class="big" id="dailyAmt" style="font-family:Georgia,serif;font-size:30px;color:#f2c96a">+100</div>
+  <div class="why" id="dailyTxt" style="color:#cfc6b2;margin:6px 0"></div>
+  <div class="btns" style="justify-content:center"><button class="btn main" data-a="close">Olish</button></div>
+</div></div>
+
 <div id="settings" class="sheet hide"><div class="card">
   <h2>⚙️ Sozlamalar</h2>
   <div class="row"><label>Ismingiz</label><input type="text" id="sName" maxlength="20"></div>
   <div class="row"><label>2-o'yinchi ismi</label><input type="text" id="sName2" maxlength="20"></div>
   <div class="row"><label>Sharhlovchilar</label><div class="chips" id="sComm"><button class="chip" data-v="on">Yoqilgan</button><button class="chip" data-v="few">Kamroq</button><button class="chip" data-v="off">O'chiq</button></div></div>
   <div class="row"><label>Ustoz fe'li</label><div class="chips" id="sStrict"><button class="chip" data-v="1">Jahldor, qattiqqo'l</button><button class="chip" data-v="0">Yumshoq</button></div></div>
+  <div class="row"><label>Jang rejimi</label><div class="chips" id="sCine"><button class="chip" data-v="cine">Kinematik</button><button class="chip" data-v="simple">Oddiy</button><button class="chip" data-v="off">Tez</button></div></div>
+  <div class="row"><label>Grafika sifati</label><div class="chips" id="sQual"><button class="chip" data-v="high">Yuqori</button><button class="chip" data-v="mid">O'rta</button><button class="chip" data-v="low">Past</button></div></div>
   <div class="row"><label>Animatsiya tezligi</label><div class="chips" id="sSpeed"><button class="chip" data-v="0.7">Sekin</button><button class="chip" data-v="1">Oddiy</button><button class="chip" data-v="1.6">Tez</button></div></div>
   <div class="row"><label>Ikki kishida kamera aylansin</label><div class="chips" id="sRot"><button class="chip" data-v="1">Ha</button><button class="chip" data-v="0">Yo'q</button></div></div>
   <div class="row"><label>Musiqa</label><input type="range" id="sMusic" min="0" max="1" step="0.05"></div>

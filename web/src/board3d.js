@@ -2,6 +2,11 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { makeMaterials, makePiece } from './pieces.js';
+import { makeDragon } from './dragon.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 
 const ease = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 const easeOut = t => 1 - Math.pow(1 - t, 3);
@@ -34,27 +39,42 @@ export class Board3D {
   constructor(canvas, opt = {}) {
     this.opt = opt; this.sfx = opt.sfx || { play() { } };
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+    this.quality = opt.quality || 'mid';
+    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, { high: 1.75, mid: 1.35, low: 1 }[this.quality]));
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05; r.outputColorSpace = THREE.SRGBColorSpace;
     this.scene = new THREE.Scene();
     this.scene.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
     this.scene.fog = new THREE.FogExp2(0x070612, 0.028);
     this.camera = new THREE.PerspectiveCamera(42, 1, 0.1, 200);
-    this.view = { az: 0, el: 0.74, dist: 12.2, side: 'w', targetAz: 0 };
+    this.view = { az: 0, el: 0.62, dist: 12.2, side: 'w', targetAz: 0 };
     this.mats = makeMaterials();
     this.glowTex = glowTexture();
     this.tweens = []; this.fx = []; this.pieces = new Map(); this.speed = 1; this.t0 = performance.now();
+    this.vnow = 0; this.timeScale = 1; this.cineMode = 'cine'; this.skill = { w: 'nur', b: 'nur' }; this.camOv = null; this.camW = 0;
     this.buildWorld(); this.buildBoard(); this.buildMarkers();
     this.ray = new THREE.Raycaster(); this.ptr = new THREE.Vector2();
     this.bindInput(canvas);
+    this.setupComposer();
     window.addEventListener('resize', () => this.resize()); this.resize();
     const loop = () => { requestAnimationFrame(loop); this.frame(); }; loop();
   }
+  // glow (bloom) makes the gems, orbs, magic and fire shine like in the concept art
+  setupComposer() {
+    this.composer = null;
+    if (this.quality === 'low') return;
+    try {
+      const c = new EffectComposer(this.renderer); c.addPass(new RenderPass(this.scene, this.camera));
+      this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), this.quality === 'high' ? 0.55 : 0.45, 0.5, 0.94); c.addPass(this.bloom);
+      c.addPass(new OutputPass()); this.composer = c;
+    } catch (e) { this.composer = null; }
+  }
+  setQuality(q) { this.quality = q; this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, { high: 1.75, mid: 1.35, low: 1 }[q])); this.setupComposer(); this.resize(); }
   resize() {
     const w = this.renderer.domElement.clientWidth || innerWidth, h = this.renderer.domElement.clientHeight || innerHeight;
     this.renderer.setSize(w, h, false); this.camera.aspect = w / h;
+    if (this.composer) { this.composer.setPixelRatio(this.renderer.getPixelRatio()); this.composer.setSize(w, h); if (this.bloom) this.bloom.resolution.set(w * (this.quality === 'high' ? 0.5 : 0.35), h * (this.quality === 'high' ? 0.5 : 0.35)); }
     // fit the board: wider screens can come closer
-    this.view.dist = w / h > 1.5 ? 11.2 : w / h > 1 ? 12.5 : 16.5;
+    this.view.dist = w / h > 1.5 ? 10.6 : w / h > 1 ? 12 : 16;
     this.camera.updateProjectionMatrix();
   }
   /* ---------- world ---------- */
@@ -88,6 +108,10 @@ export class Board3D {
       const fl = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color: 0xffa040, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
       fl.position.set(px * 0.93, 2.75, pz * 0.93); fl.scale.set(1.3, 1.8, 1); s.add(fl); this.flames.push(fl);
     }
+    // two marble dragon guardians behind the black army
+    const marbleM = new THREE.MeshStandardMaterial({ color: 0xece6da, roughness: 0.32, metalness: 0.05 });
+    const eyeM = new THREE.MeshBasicMaterial({ color: 0x7fe8ff });
+    for (const sx of [-1, 1]) { const dr = makeDragon(marbleM, gm, eyeM); dr.position.set(sx * 6.4, -0.62, -4.6); dr.rotation.y = sx * -0.9; dr.scale.setScalar(0.62); s.add(dr); }
     // the armillary sphere floating over the black side
     const arm = this.armillary = new THREE.Group(); arm.position.set(0, 6.5, -14); s.add(arm);
     for (let i = 0; i < 3; i++) { const t = new THREE.Mesh(new THREE.TorusGeometry(2.6 - i * 0.35, 0.05, 8, 64), gm); t.rotation.set(i * 0.9, i * 0.6, 0); arm.add(t); }
@@ -108,7 +132,7 @@ export class Board3D {
     x.strokeStyle = 'rgba(214,170,80,0.85)'; x.lineWidth = 2;
     for (let i = 0; i <= 8; i++) { x.beginPath(); x.moveTo(i * q, 0); x.lineTo(i * q, size); x.stroke(); x.beginPath(); x.moveTo(0, i * q); x.lineTo(size, i * q); x.stroke(); }
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-    const top = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.16, metalness: 0.08, envMapIntensity: 0.9 }));
+    const top = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.34, metalness: 0.05, envMapIntensity: 0.55 }));
     top.rotation.x = -Math.PI / 2; top.position.y = 0.001; s.add(top); this.boardTop = top;
     // frame with coordinates
     const fc = document.createElement('canvas'); fc.width = 1024; fc.height = 1024; const fx = fc.getContext('2d');
@@ -204,7 +228,9 @@ export class Board3D {
   }
   clearArrows() { this.arrows.forEach(a => this.scene.remove(a)); this.arrows = []; }
   /* ---------- tween engine ---------- */
-  tw(dur, fn) { return new Promise(res => this.tweens.push({ t0: performance.now(), dur: dur * 1000 / this.speed, fn, res })); }
+  tw(dur, fn) { return new Promise(res => this.tweens.push({ t0: this.vnow, dur: dur * 1000 / this.speed, fn, res })); }
+  // slow motion for a moment of real time
+  slowmo(scale, ms) { this.timeScale = scale; clearTimeout(this._smT); this._smT = setTimeout(() => { this.timeScale = 1; }, ms); }
   wait(s) { return this.tw(s, () => { }); }
   /* ---------- effects ---------- */
   sprite(color, x, y, z, size, life, grow = 1, vel = null) {
@@ -288,59 +314,162 @@ export class Board3D {
     this.pieces.set(info.to, o);
     if (info.promo) await this.promote(o, info.promo, info.to);
   }
+  skillColor(side) { const k = this.skill[side] || 'nur'; return { nur: this.mats[side].glowHex, olov: 0xff6a1a, muz: 0x8fe8ff, chaqmoq: 0xc4b4ff, soya: 0x9a40ff, oltin: 0xffd24a }[k]; }
+  // move the camera to the side of the fight, then back
+  async cineIn(a, b) {
+    if (this.cineMode !== 'cine') return;
+    const mid = a.clone().add(b).multiplyScalar(0.5), dir = b.clone().sub(a); dir.y = 0; const d = dir.length() || 1; dir.normalize();
+    let perp = new THREE.Vector3(-dir.z, 0, dir.x);
+    const camNow = this.camera.position.clone(); if (perp.dot(camNow.clone().sub(mid)) < 0) perp.negate();
+    const back = camNow.clone().sub(mid); back.y = 0; back.normalize();
+    const pos = mid.clone().addScaledVector(perp, 2.2 + d * 0.45).addScaledVector(back, 1.2).add(new THREE.Vector3(0, 1.25 + d * 0.12, 0));
+    this.camOv = { pos, look: mid.clone().add(new THREE.Vector3(0, 0.55, 0)) };
+    const w0 = this.camW; await this.tw(0.55, k => { this.camW = w0 + (1 - w0) * k; });
+  }
+  async cineOut() {
+    if (!this.camOv) return;
+    const w0 = this.camW; await this.tw(0.6, k => { this.camW = w0 * (1 - k); });
+    this.camOv = null; this.camW = 0;
+  }
   async attack(o, target, info) {
-    const t = info.type, side = o.userData.side, col = this.mats[side].glowHex;
+    const t = info.type, side = o.userData.side, col = this.skillColor(side), sk = this.skill[side] || 'nur';
     const tx = target.position.x, tz = target.position.z, th = target.userData.h || 1;
     const fx = o.position.x, fz = o.position.z;
     const dx = tx - fx, dz = tz - fz, d = Math.hypot(dx, dz);
     const face = () => { o.rotation.y = Math.atan2(dx, dz); };
-    if (t === 2) {             // knight: leaps and tramples the target
+    const fight = this.cineMode !== 'off';
+    if (!fight) {          // quick capture: no duel
+      face(); this.die(target, sk, o); await this.glide(o, info.capSq, 0.45, 'slide'); return;
+    }
+    await this.cineIn(new THREE.Vector3(fx, 0, fz), new THREE.Vector3(tx, 0, tz));
+    // the defender turns to face the attacker
+    const ry0 = target.rotation.y, ry1 = Math.atan2(-dx, -dz);
+    this.tw(0.35, k => { target.rotation.y = ry0 + (((ry1 - ry0 + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * k; });
+    if (t === 2) {             // knight: rears up, leaps and tramples
       face(); this.sfx.play('neigh');
-      await this.glide(o, info.capSq, 0.62, 'leap');
-      this.shockwave(tx, tz, col, 2.4); this.shatter(target);
-    } else if (t === 1 || t === 6) {   // pawn / king: walk up and strike with the sword
+      const body = o.userData.body;
+      await this.tw(0.35, k => { if (body) body.rotation.x = -0.45 * k; });
+      this.brace(target);
+      const x0 = o.position.x, z0 = o.position.z;
+      await this.tw(0.5, k => { const e = ease(k); o.position.x = lerp(x0, tx, e * 0.85); o.position.z = lerp(z0, tz, e * 0.85); o.position.y = Math.sin(k * Math.PI) * 1.4; if (body) body.rotation.x = -0.45 + k * 0.75; });
+      this.slowmo(0.22, 520); this.sfx.play('land');
+      this.shockwave(tx, tz, col, 2.4); this.hitFx(tx, th * 0.5, tz, col, sk);
+      this.die(target, sk, o);
+      await this.tw(0.3, k => { o.position.y = 0; if (body) body.rotation.x = 0.3 * (1 - k); });
+      await this.glide(o, info.capSq, 0.25, 'walk');
+    } else if (t === 1 || t === 6) {   // pawn / king: a sword duel
       face();
-      const stopAt = Math.max(0, d - 0.75), sx = fx + dx / d * stopAt, sz = fz + dz / d * stopAt;
+      const stopAt = Math.max(0, d - 0.72), sx = fx + dx / d * stopAt, sz = fz + dz / d * stopAt;
       const x0 = o.position.x, z0 = o.position.z;
       await this.tw(0.35 + stopAt * 0.12, k => { const e = ease(k); o.position.x = lerp(x0, sx, e); o.position.z = lerp(z0, sz, e); o.position.y = Math.abs(Math.sin(k * Math.PI * 2)) * 0.1; });
       o.position.y = 0;
-      const w = o.userData.weapon, body = o.userData.body;
+      const w = o.userData.weapon, body = o.userData.body, tw = target.userData.weapon;
+      const cx = (sx + tx) / 2, cz = (sz + tz) / 2;
+      // first blow is parried (if the defender has a weapon), the second one strikes
       this.sfx.play('draw');
-      await this.tw(0.28, k => { if (w) w.rotation.x = -2.4 * easeOut(k); if (body) body.rotation.x = -0.15 * k; });
-      this.sfx.play('slash');
-      await this.tw(0.14, k => { if (w) w.rotation.x = lerp(-2.4, 1.3, k); if (body) body.rotation.x = lerp(-0.15, 0.25, k); });
+      await this.tw(0.22, k => { if (w) w.rotation.x = -2.2 * easeOut(k); if (tw) tw.rotation.x = -1.4 * easeOut(k); });
+      await this.tw(0.12, k => { if (w) w.rotation.x = lerp(-2.2, 0.2, k); });
+      if (tw) { this.sfx.play('clang'); this.burst(cx, th * 0.6, cz, 0xfff2c0, 16, 2.6, 0.12); this.flash(cx, 1, cz, 0xffe0a0, 25, 0.15); }
+      else this.brace(target);
+      await this.tw(0.18, k => { if (w) w.rotation.x = lerp(0.2, -2.5, k); if (tw) tw.rotation.x = lerp(-1.4, -0.4, k); if (body) body.rotation.x = -0.15 * k; });
+      this.sfx.play('slash'); this.slowmo(0.2, 560);
+      await this.tw(0.14, k => { if (w) w.rotation.x = lerp(-2.5, 1.3, k); if (body) body.rotation.x = lerp(-0.15, 0.25, k); });
       this.slashArc(tx, th * 0.55, tz, o.rotation.y, t === 6 ? 0xffd070 : col);
       if (t === 6) this.shockwave(tx, tz, 0xffd070, 2.8);
-      this.shatter(target);
+      this.hitFx(tx, th * 0.55, tz, col, sk);
+      this.die(target, sk, o);
       await this.tw(0.3, k => { if (w) w.rotation.x = lerp(1.3, 0.1, k); if (body) body.rotation.x = lerp(0.25, 0, k); });
-      await this.glide(o, info.to, 0.32, 'walk');
-    } else if (t === 3) {      // bishop: a magic bolt from the staff
+      await this.glide(o, info.capSq, 0.32, 'walk');
+    } else {                // bishop / queen / rook: magic from afar
       face(); const orb = o.userData.orb;
       this.sfx.play('charge');
-      await this.tw(0.45, k => { if (orb) orb.scale.setScalar(1 + k * 1.6); if (Math.random() < 0.6) this.sprite(col, o.position.x + (Math.random() - 0.5), 1.2 + Math.random() * 0.4, o.position.z + (Math.random() - 0.5), 0.15, 0.3); });
-      const p0 = new THREE.Vector3(); (orb || o).getWorldPosition(p0);
-      await this.projectile(p0, new THREE.Vector3(tx, th * 0.6, tz), col, 0.42, 0.6);
+      await this.tw(0.45, k => { if (orb) orb.scale.setScalar(1 + k * 1.6); if (t === 5) o.position.y = k * 0.25; if (Math.random() < 0.6) this.sprite(col, o.position.x + (Math.random() - 0.5), 1.0 + Math.random() * 0.5, o.position.z + (Math.random() - 0.5), 0.15, 0.3); });
+      this.brace(target);
+      const p0 = new THREE.Vector3(); (orb || o).getWorldPosition(p0); if (t === 4) p0.set(o.position.x, 1.15, o.position.z);
+      const p1 = new THREE.Vector3(tx, th * 0.55, tz);
+      if (t === 5) { for (let i = 0; i < 3; i++) { this.lightning(p0, p1, col); this.sfx.play('zap'); this.flash(tx, 1, tz, col, 30, 0.15); await this.wait(0.1); } }
+      else { if (t === 4) { this.sfx.play('cannon'); this.shake(0.06, 0.2); this.burst(p0.x, p0.y, p0.z, col, 12, 1.5, 0.3); } await this.projectile(p0, p1, col, t === 4 ? 0.5 : 0.42, 0.55, t === 4); }
       if (orb) orb.scale.setScalar(1);
-      this.shatter(target);
-      await this.glide(o, info.to, this.durOf(3, info.from, info.to) * 0.7, 'float');
-    } else if (t === 5) {      // queen: lightning from the orb
-      face(); const orb = o.userData.orb;
-      this.sfx.play('charge');
-      await this.tw(0.35, k => { if (orb) orb.scale.setScalar(1 + k * 1.2); o.position.y = k * 0.25; });
-      const p0 = new THREE.Vector3(); (orb || o).getWorldPosition(p0);
-      for (let i = 0; i < 3; i++) { this.lightning(p0, new THREE.Vector3(tx, th * 0.6, tz), col); this.sfx.play('zap'); this.flash(tx, 1, tz, col, 30, 0.15); await this.wait(0.11); }
-      if (orb) orb.scale.setScalar(1);
-      this.shatter(target);
-      await this.glide(o, info.to, this.durOf(5, info.from, info.to) * 0.7, 'float');
-    } else if (t === 4) {      // rook: a fireball from the battlements
-      face(); this.sfx.play('cannon'); this.shake(0.06, 0.2);
-      const p0 = new THREE.Vector3(o.position.x, 1.1, o.position.z);
-      this.burst(p0.x, p0.y, p0.z, 0xffa040, 12, 1.5, 0.3);
-      await this.projectile(p0, new THREE.Vector3(tx, th * 0.5, tz), 0xff7a20, 0.5, 0.55, true);
-      this.sfx.play('boom'); this.burst(tx, 0.4, tz, 0xff8a30, 30, 3.5, 0.45);
-      this.shatter(target);
-      await this.glide(o, info.to, this.durOf(4, info.from, info.to), 'slide');
+      this.slowmo(0.22, 520); if (t === 4) this.sfx.play('boom');
+      this.hitFx(tx, th * 0.55, tz, col, sk);
+      this.die(target, sk, o);
+      await this.wait(0.35);
+      await this.glide(o, info.capSq, this.durOf(t, info.from, info.capSq) * 0.7, t === 4 ? 'slide' : 'float');
     }
+    await this.cineOut();
+  }
+  // the defender leans back before the blow
+  brace(o) { const b = o.userData.body; if (!b) return; this.tw(0.25, k => { b.rotation.x = -0.18 * Math.sin(k * Math.PI / 2); }); }
+  hitFx(x, y, z, col, sk) {
+    this.burst(x, y, z, col, 24, 3, 0.3); this.flash(x, y + 0.3, z, col, 45, 0.4);
+    if (sk === 'chaqmoq') for (let i = 0; i < 2; i++) this.lightning(new THREE.Vector3(x + (Math.random() - 0.5), 6, z + (Math.random() - 0.5)), new THREE.Vector3(x, y, z), col);
+  }
+  // the defeated figure falls and vanishes; how it vanishes depends on the attacker's effect
+  die(o, sk, by) {
+    this.pieces.forEach((v, k) => { if (v === o) this.pieces.delete(k); });
+    const side = o.userData.side, p = o.position.clone(), h = o.userData.h || 1;
+    const mats = [];
+    const swap = make => o.traverse(m => { if (m.isMesh && m !== o.userData.shadow) { const nm = make(m.material); nm.transparent = true; m.material = nm; mats.push(nm); } });
+    this.sfx.play(sk === 'muz' ? 'ice' : sk === 'olov' ? 'burn' : sk === 'oltin' ? 'coins' : 'shatter');
+    this.shake(0.12, 0.35);
+    const body = o.userData.body || o;
+    const fade = (dur, after) => this.tw(dur, k => { mats.forEach(m => m.opacity = 1 - k); }).then(() => { this.scene.remove(o); after && after(); });
+    if (sk === 'muz') {            // frozen, then shattered into ice
+      swap(() => new THREE.MeshStandardMaterial({ color: 0xbfefff, emissive: 0x3a9cff, emissiveIntensity: 0.45, roughness: 0.1, metalness: 0.1, opacity: 0.9 }));
+      this.burst(p.x, h * 0.5, p.z, 0xdff8ff, 20, 1.2, 0.25);
+      this.wait(0.45).then(() => { this.shards(p, h, new THREE.MeshStandardMaterial({ color: 0xcff4ff, emissive: 0x2a80ff, emissiveIntensity: 0.4, roughness: 0.1, transparent: true }), 46); this.scene.remove(o); this.sfx.play('shatter'); });
+      return;
+    }
+    if (sk === 'olov') {           // burns down into ash
+      swap(m => { const n = m.clone(); if (n.isMeshStandardMaterial) { n.emissive = new THREE.Color(0xff4a00); n.emissiveIntensity = 0.0; } return n; });
+      this.tw(1.1, k => { mats.forEach(m => { if (m.isMeshStandardMaterial) m.emissiveIntensity = k * 1.4; if (m.color) m.color.lerp(new THREE.Color(0x2a1408), 0.04); }); body.scale.y = 1 - k * 0.55; if (Math.random() < 0.8) this.sprite(Math.random() < 0.5 ? 0xff7a20 : 0xffc040, p.x + (Math.random() - 0.5) * 0.5, Math.random() * h, p.z + (Math.random() - 0.5) * 0.5, 0.3, 0.8, 0.6, new THREE.Vector3((Math.random() - 0.5) * 0.4, 1 + Math.random(), (Math.random() - 0.5) * 0.4)); });
+      this.wait(0.7).then(() => fade(0.5, () => this.smoke(p, 0x332820, 10)));
+      return;
+    }
+    if (sk === 'soya') {           // swallowed by shadow
+      this.smoke(p, 0x1a0a2a, 22);
+      this.tw(0.9, k => { o.position.y = -k * h * 0.9; });
+      fade(0.9);
+      return;
+    }
+    if (sk === 'oltin') {          // turns to gold and bursts into coins
+      swap(() => new THREE.MeshStandardMaterial({ color: 0xffd24a, metalness: 1, roughness: 0.2, emissive: 0x804000, emissiveIntensity: 0.3 }));
+      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 8, 20, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd24a, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+      pillar.position.set(p.x, 4, p.z); this.scene.add(pillar); this.fx.push({ o: pillar, life: 0.9, age: 0, kind: 'fade' });
+      this.wait(0.4).then(() => { this.coins(p, h); this.scene.remove(o); });
+      return;
+    }
+    // default and lightning: fall back, then shatter
+    const dir = by ? Math.atan2(p.x - by.position.x, p.z - by.position.z) : 0;
+    this.tw(0.35, k => { body.rotation.x = -k * 0.9; o.position.x = p.x + Math.sin(dir) * k * 0.15; o.position.z = p.z + Math.cos(dir) * k * 0.15; }).then(() => {
+      this.shards(p, h, (() => { const m = this.mats[side].body.clone(); m.transparent = true; return m; })(), 36);
+      this.burst(p.x, h * 0.5, p.z, this.skillColor(by ? by.userData.side : side), 30, 3.2, 0.35);
+      this.scene.remove(o);
+    });
+  }
+  shards(p, h, mat, n) {
+    const geo = new THREE.TetrahedronGeometry(0.09, 0);
+    for (let i = 0; i < n; i++) {
+      const m = new THREE.Mesh(geo, mat); m.position.set(p.x + (Math.random() - 0.5) * 0.4, 0.15 + Math.random() * h, p.z + (Math.random() - 0.5) * 0.4);
+      const sc = 0.5 + Math.random() * 1.3; m.scale.set(sc, sc, sc); this.scene.add(m);
+      this.fx.push({ o: m, life: 1.4 + Math.random() * 0.6, age: 0, kind: 'shard', vel: new THREE.Vector3((Math.random() - 0.5) * 4, 2 + Math.random() * 4, (Math.random() - 0.5) * 4), spin: new THREE.Vector3(Math.random() * 9, Math.random() * 9, Math.random() * 9), mat });
+    }
+  }
+  smoke(p, color, n) {
+    for (let i = 0; i < n; i++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glowTex, color, transparent: true, depthWrite: false, opacity: 0.75 }));
+      sp.position.set(p.x + (Math.random() - 0.5) * 0.6, 0.1 + Math.random() * 0.8, p.z + (Math.random() - 0.5) * 0.6); this.scene.add(sp);
+      this.fx.push({ o: sp, life: 1.2 + Math.random(), age: 0, kind: 'smoke', size: 0.6 + Math.random() * 0.4, vel: new THREE.Vector3((Math.random() - 0.5) * 0.5, 0.4 + Math.random() * 0.6, (Math.random() - 0.5) * 0.5) });
+    }
+  }
+  coins(p, h) {
+    const g = new THREE.CylinderGeometry(0.07, 0.07, 0.015, 12);
+    for (let i = 0; i < 26; i++) {
+      const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xffd24a, metalness: 1, roughness: 0.25, transparent: true }));
+      m.position.set(p.x, 0.3 + Math.random() * h, p.z); this.scene.add(m);
+      this.fx.push({ o: m, life: 1.8, age: 0, kind: 'coin', vel: new THREE.Vector3((Math.random() - 0.5) * 3.5, 2 + Math.random() * 3, (Math.random() - 0.5) * 3.5) });
+    }
+    this.burst(p.x, h * 0.5, p.z, 0xffd24a, 30, 3, 0.3); this.flash(p.x, 1, p.z, 0xffd24a, 50, 0.5);
   }
   slashArc(x, y, z, rotY, color) {
     const m = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.05, 6, 30, Math.PI * 0.9), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false }));
@@ -362,9 +491,9 @@ export class Board3D {
     const pts = [a.clone()], n = 10;
     for (let i = 1; i < n; i++) { const p = a.clone().lerp(b, i / n); p.x += (Math.random() - 0.5) * 0.5; p.y += (Math.random() - 0.5) * 0.5; p.z += (Math.random() - 0.5) * 0.5; pts.push(p); }
     pts.push(b.clone());
-    const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.035, 5, false);
+    const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.022, 5, false);
     const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false }));
-    const glow = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.11, 6, false), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false }));
+    const glow = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.08, 6, false), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false }));
     this.scene.add(m); this.scene.add(glow);
     this.fx.push({ o: m, life: 0.25, age: 0, kind: 'fade' }, { o: glow, life: 0.3, age: 0, kind: 'fade' });
   }
@@ -393,7 +522,10 @@ export class Board3D {
   }
   /* ---------- frame ---------- */
   frame() {
-    const now = performance.now(), t = (now - this.t0) / 1000, dt = Math.min(0.05, (now - (this.last || now)) / 1000); this.last = now;
+    const real = performance.now(), t = (real - this.t0) / 1000, raw = Math.min(0.25, (real - (this.last || real)) / 1000); this.last = real;
+    // animations follow real time even on slow phones; particles use a capped step for stable physics
+    const rdt = Math.min(0.05, raw); this.vnow += raw * this.timeScale * 1000; const now = this.vnow;
+    const dt = Math.min(0.06, raw * this.timeScale);
     for (let i = this.tweens.length - 1; i >= 0; i--) {
       const w = this.tweens[i], k = Math.min(1, (now - w.t0) / w.dur);
       w.fn(k); if (k >= 1) { this.tweens.splice(i, 1); w.res(); }
@@ -407,6 +539,8 @@ export class Board3D {
       else if (f.kind === 'ring') { const s = 1 + k * f.r * 4; f.o.scale.set(s, s, s); f.o.material.opacity = 0.9 * (1 - k); }
       else if (f.kind === 'arc') { f.o.material.opacity = 1 - k; f.o.rotation.z += dt * 9; f.o.scale.setScalar(1 + k * 0.6); }
       else if (f.kind === 'fade') f.o.material.opacity = 1 - k;
+      else if (f.kind === 'smoke') { f.o.position.addScaledVector(f.vel, dt); const s = f.size * (1 + k * 2.5); f.o.scale.set(s, s, 1); f.o.material.opacity = 0.75 * (1 - k); f.o.material.rotation += dt; }
+      else if (f.kind === 'coin') { f.vel.y -= 9.8 * dt; f.o.position.addScaledVector(f.vel, dt); if (f.o.position.y < 0.03) { f.o.position.y = 0.03; f.vel.y *= -0.4; f.vel.x *= 0.6; f.vel.z *= 0.6; } f.o.rotation.x += 12 * dt; f.o.rotation.y += 7 * dt; f.o.material.opacity = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3; }
     }
     // idle life: breathing figures, floating orbs, flickering fire
     this.pieces.forEach(o => {
@@ -421,11 +555,14 @@ export class Board3D {
     this.armillary.rotation.y = t * 0.2; this.armillary.children[0].rotation.x = t * 0.3; this.armillary.children[1].rotation.z = t * 0.25;
     if (this.checkM.visible) this.checkM.material.opacity = 0.6 + Math.sin(t * 8) * 0.4;
     // camera
-    const v = this.view; v.az += (v.targetAz - v.az) * Math.min(1, dt * 3);
+    const v = this.view; v.az += (v.targetAz - v.az) * Math.min(1, rdt * 3);
     const cx = Math.sin(v.az) * Math.cos(v.el) * v.dist, cz = Math.cos(v.az) * Math.cos(v.el) * v.dist, cy = Math.sin(v.el) * v.dist;
-    this.camera.position.set(cx, cy, cz);
-    if (this.shakeT > 0) { this.shakeT -= dt; this.camera.position.x += (Math.random() - 0.5) * this.shakeP; this.camera.position.y += (Math.random() - 0.5) * this.shakeP; }
-    this.camera.lookAt(Math.sin(v.az) * 0.6, -0.3, Math.cos(v.az) * 0.6);
-    this.renderer.render(this.scene, this.camera);
+    const pos = new THREE.Vector3(cx, cy, cz), look = new THREE.Vector3(Math.sin(v.az) * 0.2, -0.1, Math.cos(v.az) * 0.2);
+    // cinematic camera: blend toward the fight
+    if (this.camOv && this.camW > 0) { const w = ease(this.camW); pos.lerp(this.camOv.pos, w); look.lerp(this.camOv.look, w); }
+    this.camera.position.copy(pos);
+    if (this.shakeT > 0) { this.shakeT -= rdt; this.camera.position.x += (Math.random() - 0.5) * this.shakeP; this.camera.position.y += (Math.random() - 0.5) * this.shakeP; }
+    this.camera.lookAt(look);
+    if (this.composer) this.composer.render(); else this.renderer.render(this.scene, this.camera);
   }
 }

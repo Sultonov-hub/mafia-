@@ -69,18 +69,74 @@ function staff(M, h = 1.2) {
   return g;
 }
 
+// a limb (cylinder) between two points
+function limb(a, b, r, mat, r2) {
+  const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), len = d.length();
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r2 || r, r, len, 10), mat);
+  m.position.copy(A).add(B).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+  return m;
+}
+function joint(p, r, mat) { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), mat); m.position.set(...p); return m; }
+// a standing humanoid; H = height of the figure above the pedestal
+function figure(M, side, H, o = {}) {
+  const g = new THREE.Group(), u = { h: H + 0.1 };
+  const armor = o.armor || M.body, cloth = o.cloth || M.cloth;
+  if (o.robe) {
+    const R = o.robe;
+    g.add(lathe([V(0, 0), V(R, 0), V(R * 0.97, 0.04 * H), V(R * 0.72, 0.2 * H), V(0.15 * H * 0.9, 0.46 * H), V(0.12 * H, 0.52 * H), V(0, 0.52 * H)], o.robeMat || armor, 30));
+    g.add(lathe([V(R * 1.01, 0), V(R * 1.03, 0.02 * H), V(R * 0.99, 0.035 * H), V(0, 0.035 * H)], M.trim, 30));
+    if (o.stripe) { const st = mesh(new THREE.BoxGeometry(0.06 * H, 0.42 * H, 0.012), M.trim, 0, 0.25 * H, 0); st.position.z = R * 0.62; st.rotation.x = -0.42; g.add(st); }
+  } else {
+    // armoured legs and boots
+    for (const sx of [-1, 1]) {
+      g.add(limb([sx * 0.055 * H, 0.04 * H, 0.01], [sx * 0.06 * H, 0.27 * H, 0], 0.042 * H, M.steel, 0.036 * H));
+      g.add(limb([sx * 0.06 * H, 0.27 * H, 0], [sx * 0.065 * H, 0.46 * H, 0], 0.05 * H, cloth));
+      const boot = mesh(new THREE.BoxGeometry(0.075 * H, 0.06 * H, 0.13 * H), M.trim, sx * 0.055 * H, 0.03 * H, 0.03 * H); g.add(boot);
+      g.add(joint([sx * 0.06 * H, 0.28 * H, 0.02], 0.045 * H, M.trim));
+    }
+    // armoured skirt
+    g.add(lathe([V(0.1 * H, 0.3 * H), V(0.135 * H, 0.32 * H), V(0.125 * H, 0.47 * H), V(0, 0.47 * H)], cloth, 20));
+  }
+  // torso and breastplate
+  g.add(lathe([V(0, 0.45 * H), V(0.12 * H, 0.46 * H), V(0.135 * H, 0.56 * H), V(0.155 * H, 0.66 * H), V(0.13 * H, 0.73 * H), V(0.05 * H, 0.78 * H), V(0, 0.79 * H)], armor, 22));
+  g.add(lathe([V(0.122 * H, 0.47 * H), V(0.13 * H, 0.49 * H), V(0.122 * H, 0.51 * H), V(0, 0.51 * H)], M.trim, 22));
+  const gem = mesh(new THREE.OctahedronGeometry(0.022 * H), M.glow, 0, 0.64 * H, 0.15 * H); gem.scale.z = 0.5; g.add(gem);
+  // shoulders
+  for (const sx of [-1, 1]) { const p = mesh(new THREE.SphereGeometry(0.06 * H, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), M.trim, sx * 0.15 * H, 0.72 * H, 0); p.scale.set(1.2, 0.9, 1.1); g.add(p); }
+  // cloak behind
+  if (o.cloak !== false) {
+    const ck = new THREE.Mesh(new THREE.CylinderGeometry(0.15 * H, o.cloakR || 0.3 * H, 0.76 * H, 22, 1, true, Math.PI * 0.62, Math.PI * 0.76), o.cloakMat || cloth);
+    ck.material.side = THREE.DoubleSide; ck.position.set(0, 0.38 * H, -0.02 * H); g.add(ck);
+    g.add(lathe([V(0.155 * H, 0.73 * H), V(0.165 * H, 0.75 * H), V(0.1 * H, 0.79 * H), V(0, 0.79 * H)], o.collar || cloth, 20));
+  }
+  if (o.fur) { const f = mesh(new THREE.TorusGeometry(0.12 * H, 0.05 * H, 10, 22), M.fur, 0, 0.76 * H, 0); f.rotation.x = Math.PI / 2; g.add(f); }
+  // head
+  const head = new THREE.Group(); head.position.y = 0.86 * H; g.add(head); u.head = head;
+  head.add(face(M, side, 0.075 * H));
+  if (o.hood) { const hd = hood(M, 0.1 * H, o.hoodMat || cloth); hd.position.z = -0.005; head.add(hd); }
+  if (o.beard) { const b = mesh(new THREE.ConeGeometry(0.055 * H, 0.16 * H, 12), M.fur, 0, -0.08 * H, 0.04 * H); b.rotation.x = Math.PI + 0.2; head.add(b); }
+  if (o.hair) {
+    head.add(mesh(new THREE.SphereGeometry(0.082 * H, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), o.hair, 0, 0.008 * H, -0.01 * H));
+    const back = mesh(new THREE.CylinderGeometry(0.07 * H, 0.045 * H, 0.3 * H, 12, 1, true), o.hair, 0, -0.12 * H, -0.04 * H); back.material.side = THREE.DoubleSide; head.add(back);
+  }
+  g.userData = u; return g;
+}
+// hands together in front on a sword whose point rests on the ground
+function swordFront(g, M, H, len, w) {
+  const sw = sword(M, len, w); sw.position.set(0, 0.5 * H, 0.2 * H); g.add(sw);
+  for (const sx of [-1, 1]) {
+    g.add(limb([sx * 0.16 * H, 0.7 * H, 0], [sx * 0.13 * H, 0.55 * H, 0.1 * H], 0.033 * H, M.cloth));
+    g.add(limb([sx * 0.13 * H, 0.55 * H, 0.1 * H], [sx * 0.03 * H, 0.52 * H, 0.19 * H], 0.03 * H, M.steel));
+  }
+  sw.add(joint([0, 0.02 * H, 0.005], 0.04 * H, M.trim));
+  return sw;
+}
 function pawn(M, side) {
-  const g = new THREE.Group(), body = new THREE.Group(); g.add(pedestal(M)); g.add(body); body.position.y = 0.1;
-  body.add(lathe([V(0, 0), V(0.25, 0), V(0.24, 0.08), V(0.2, 0.25), V(0.16, 0.42), V(0.13, 0.5), V(0, 0.52)], M.cloth));
-  body.add(lathe([V(0.252, 0.0), V(0.258, 0.03), V(0.245, 0.045), V(0, 0.045)], M.trim));
-  const sh = mesh(new THREE.SphereGeometry(0.15, 16, 10), M.body, 0, 0.5, 0); sh.scale.set(1.05, 0.5, 0.75); body.add(sh);
-  body.add(mesh(new THREE.BoxGeometry(0.2, 0.05, 0.13), M.trim, 0, 0.36, 0.02));    // belt
-  const head = new THREE.Group(); head.position.set(0, 0.62, 0.0); body.add(head);
-  head.add(face(M, side, 0.07)); const hd = hood(M, 0.1); hd.position.z = -0.01; head.add(hd);
-  const sw = sword(M, 0.4, 0.036); sw.position.set(0, 0.44, 0.27); sw.rotation.x = 0.12; body.add(sw);
-  const arms = mesh(new THREE.CylinderGeometry(0.04, 0.045, 0.2, 8), M.cloth, 0, 0.46, 0.18); arms.rotation.x = 1.25; body.add(arms);
-  const hand = new THREE.SphereGeometry(0.035, 10, 8); sw.add(mesh(hand, M.skin, -0.025, 0.04, 0.01)); sw.add(mesh(hand, M.skin, 0.025, 0.06, 0.01));
-  g.userData = { body, weapon: sw, h: 0.86, head };
+  const g = new THREE.Group(); g.add(pedestal(M));
+  const H = 0.82, body = figure(M, side, H, { hood: true, cloakR: 0.24, armor: M.body, cloth: M.cloth });
+  body.position.y = 0.1; g.add(body);
+  const sw = swordFront(body, M, H, 0.36, 0.034);
+  g.userData = { body, weapon: sw, h: H + 0.1, head: body.userData.head };
   return g;
 }
 function rook(M, side) {
@@ -113,90 +169,92 @@ function makeBanner(M, side) {
 }
 function knightShape() {
   const s = new THREE.Shape();
-  const p = [[-0.27, 0], [0.24, 0], [0.22, 0.12], [0.13, 0.28], [0.14, 0.42], [0.27, 0.5], [0.39, 0.57], [0.43, 0.66], [0.4, 0.75], [0.3, 0.8], [0.19, 0.87], [0.12, 0.95], [0.07, 1.06], [0.01, 0.97], [-0.09, 0.93], [-0.18, 0.82], [-0.24, 0.62], [-0.29, 0.38], [-0.29, 0.15]];
+  // a horse head and arched neck, facing +x
+  const p = [[-0.26, 0], [0.24, 0], [0.23, 0.1], [0.16, 0.24], [0.13, 0.36], [0.17, 0.46], [0.27, 0.52], [0.38, 0.57], [0.47, 0.6], [0.5, 0.66], [0.47, 0.72], [0.38, 0.76], [0.27, 0.83], [0.18, 0.9], [0.13, 0.97], [0.11, 1.09], [0.06, 1.0], [0.02, 1.04], [-0.01, 0.95], [-0.1, 0.92], [-0.18, 0.84], [-0.23, 0.7], [-0.27, 0.5], [-0.29, 0.3], [-0.28, 0.12]];
   s.moveTo(p[0][0], p[0][1]); s.splineThru(p.slice(1).map(q => V(q[0], q[1]))); s.lineTo(p[0][0], p[0][1]);
   return s;
 }
 let knightGeo = null;
 function knight(M, side) {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(pedestal(M)); g.add(body); body.position.y = 0.1;
-  if (!knightGeo) { knightGeo = new THREE.ExtrudeGeometry(knightShape(), { depth: 0.16, bevelEnabled: true, bevelThickness: 0.045, bevelSize: 0.04, bevelSegments: 3, curveSegments: 18 }); knightGeo.translate(0, 0, -0.08); }
-  const head = new THREE.Group(); body.add(head);
-  const h = new THREE.Mesh(knightGeo, M.body); h.scale.set(0.95, 0.9, 1); h.rotation.y = -Math.PI / 2; head.add(h);  // faces +z
-  // mane
-  const maneG = new THREE.ConeGeometry(0.035, 0.16, 5);
-  for (let i = 0; i < 8; i++) { const t = i / 7; const m = mesh(maneG, side === 'w' ? M.trim : M.glow, 0, 0.25 + t * 0.62, -0.25 + t * 0.12 - Math.sin(t * 3) * 0.03); m.rotation.x = -1.9 + t * 0.6; head.add(m); }
-  // eyes
-  const e = new THREE.SphereGeometry(0.025, 8, 6);
-  head.add(mesh(e, M.glow, 0.1, 0.78, 0.2)); head.add(mesh(e, M.glow, -0.1, 0.78, 0.2));
-  if (side === 'w') { // unicorn horn
-    const horn = mesh(new THREE.ConeGeometry(0.03, 0.3, 10), M.trim, 0, 0.98, 0.21); horn.rotation.x = 0.75; head.add(horn);
-  } else {           // dark steed: two curved horns
-    for (const sx of [-1, 1]) { const horn = mesh(new THREE.TorusGeometry(0.08, 0.018, 6, 10, Math.PI * 0.8), M.trim, sx * 0.07, 0.93, 0.0); horn.rotation.set(0, Math.PI / 2, 0.4); head.add(horn); }
+  if (!knightGeo) { knightGeo = new THREE.ExtrudeGeometry(knightShape(), { depth: 0.13, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.05, bevelSegments: 5, curveSegments: 24 }); knightGeo.translate(0, 0, -0.065); knightGeo.computeVertexNormals(); }
+  const head = new THREE.Group(); body.add(head); head.scale.setScalar(1.08);
+  const h = new THREE.Mesh(knightGeo, M.body); h.rotation.y = -Math.PI / 2; head.add(h);  // faces +z
+  // flowing mane along the crest
+  const W = side === 'w', maneMat = W ? M.trim : M.cloth;
+  for (let i = 0; i < 14; i++) {
+    const t = i / 13, y = 0.2 + t * 0.78, z = -0.27 + t * 0.2 - Math.sin(t * 2.6) * 0.04;
+    for (const sx of [-1, 1]) {
+      const m = mesh(new THREE.ConeGeometry(0.03, 0.2 + Math.sin(t * 3) * 0.06, 5), maneMat, sx * 0.05, y, z - 0.03);
+      m.rotation.set(-2.0 + t * 0.5, 0, sx * 0.5); head.add(m);
+    }
+    if (!W && i % 2 === 0) { const sp = mesh(new THREE.ConeGeometry(0.02, 0.1, 4), M.glow, 0, y + 0.02, z - 0.06); sp.rotation.x = -1.9 + t * 0.5; head.add(sp); }
   }
-  // bridle
-  const br = mesh(new THREE.TorusGeometry(0.105, 0.012, 6, 18), M.trim, 0, 0.62, 0.3); br.rotation.x = 1.25; head.add(br);
-  g.userData = { body, head, h: 1.1 };
+  // eyes, nostrils, ears
+  const e = new THREE.SphereGeometry(0.026, 8, 6);
+  head.add(mesh(e, M.glow, 0.11, 0.8, 0.17)); head.add(mesh(e, M.glow, -0.11, 0.8, 0.17));
+  for (const sx of [-1, 1]) head.add(mesh(new THREE.SphereGeometry(0.018, 6, 5), M.cloth, sx * 0.06, 0.64, 0.5));
+  // bridle and chest armour
+  const br = mesh(new THREE.TorusGeometry(0.11, 0.012, 6, 20), M.trim, 0, 0.66, 0.32); br.rotation.x = 1.15; head.add(br);
+  const reinL = limb([0.1, 0.62, 0.36], [0.16, 0.3, 0.12], 0.008, M.trim), reinR = limb([-0.1, 0.62, 0.36], [-0.16, 0.3, 0.12], 0.008, M.trim); head.add(reinL); head.add(reinR);
+  const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.26, 18, 1, true, -Math.PI * 0.45, Math.PI * 0.9), M.trim); plate.material.side = THREE.DoubleSide; plate.position.set(0, 0.14, 0.02); head.add(plate);
+  head.add(mesh(new THREE.OctahedronGeometry(0.035), M.glow, 0, 0.18, 0.27));
+  if (W) {   // unicorn horn with spiral rings
+    const horn = new THREE.Group(); horn.position.set(0, 0.98, 0.22); horn.rotation.x = 0.7; head.add(horn);
+    horn.add(mesh(new THREE.ConeGeometry(0.032, 0.34, 12), M.trim, 0, 0.17, 0));
+    for (let i = 0; i < 4; i++) { const r = mesh(new THREE.TorusGeometry(0.026 - i * 0.005, 0.005, 5, 12), M.glow, 0, 0.04 + i * 0.07, 0); r.rotation.x = Math.PI / 2 + 0.3; horn.add(r); }
+  } else {   // dark steed: curved horns
+    for (const sx of [-1, 1]) { const horn = mesh(new THREE.TorusGeometry(0.1, 0.022, 6, 12, Math.PI * 0.85), M.trim, sx * 0.08, 0.94, 0.02); horn.rotation.set(0, Math.PI / 2, 0.5); head.add(horn); }
+  }
+  g.userData = { body, head, h: 1.25 };
   return g;
 }
 function bishop(M, side) {
-  const g = new THREE.Group(), body = new THREE.Group(); g.add(pedestal(M)); g.add(body); body.position.y = 0.1;
-  body.add(lathe([V(0, 0), V(0.27, 0), V(0.25, 0.1), V(0.2, 0.35), V(0.15, 0.62), V(0.12, 0.75), V(0, 0.78)], M.body));
-  body.add(lathe([V(0.272, 0), V(0.28, 0.03), V(0.262, 0.05), V(0, 0.05)], M.trim));
-  // robe stripe and sash
-  const stripe = mesh(new THREE.BoxGeometry(0.06, 0.6, 0.02), M.trim, 0, 0.36, 0.18); stripe.rotation.x = -0.18; body.add(stripe);
-  const sh = mesh(new THREE.SphereGeometry(0.16, 16, 10), M.cloth, 0, 0.74, 0); sh.scale.set(1.05, 0.45, 0.8); body.add(sh);
-  const head = new THREE.Group(); head.position.y = 0.88; body.add(head);
-  head.add(face(M, side, 0.075)); const hd = hood(M, 0.105, M.body); head.add(hd);
-  const beard = mesh(new THREE.ConeGeometry(0.05, 0.14, 10), M.fur, 0, -0.08, 0.05); beard.rotation.x = Math.PI + 0.25; head.add(beard);
-  const st = staff(M, 1.15); st.position.set(0.24, 0, 0.06); body.add(st);
-  const arm = mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.24, 8), M.cloth, 0.17, 0.66, 0.05); arm.rotation.z = 1.0; body.add(arm);
-  body.add(mesh(new THREE.SphereGeometry(0.035, 8, 6), M.skin, 0.235, 0.6, 0.06));
-  g.userData = { body, orb: st.userData.orb, h: 1.3, head };
+  const g = new THREE.Group(); g.add(pedestal(M));
+  const H = 1.18, body = figure(M, side, H, { robe: 0.27, hood: true, hoodMat: M.cloth, beard: true, cloakR: 0.3 });
+  body.position.y = 0.1; g.add(body);
+  const st = staff(M, 1.25); st.position.set(0.26, 0, 0.08); body.add(st);
+  body.add(limb([0.16 * H, 0.7 * H, 0], [0.22 * H, 0.58 * H, 0.06], 0.033 * H, M.cloth));
+  body.add(limb([0.22 * H, 0.58 * H, 0.06], [0.25, 0.7 * H, 0.08], 0.03 * H, M.cloth));
+  body.add(joint([0.25, 0.7 * H, 0.08], 0.032 * H, M.skin));
+  body.add(limb([-0.16 * H, 0.7 * H, 0], [-0.12 * H, 0.56 * H, 0.1], 0.033 * H, M.cloth));
+  body.add(limb([-0.12 * H, 0.56 * H, 0.1], [-0.02, 0.62 * H, 0.17], 0.03 * H, M.cloth));
+  body.add(joint([-0.02, 0.62 * H, 0.17], 0.03 * H, M.skin));
+  g.userData = { body, orb: st.userData.orb, h: H + 0.3, head: body.userData.head, weapon: st };
   return g;
 }
 function queen(M, side) {
-  const g = new THREE.Group(), body = new THREE.Group(); g.add(pedestal(M)); g.add(body); body.position.y = 0.1;
-  body.add(lathe([V(0, 0), V(0.3, 0), V(0.29, 0.05), V(0.22, 0.25), V(0.14, 0.55), V(0.1, 0.72), V(0.12, 0.84), V(0.13, 0.92), V(0.09, 1.0), V(0.045, 1.04), V(0, 1.05)], M.body));
-  body.add(lathe([V(0.302, 0), V(0.31, 0.03), V(0.29, 0.06), V(0, 0.06)], M.trim));
-  body.add(lathe([V(0.103, 0.7), V(0.112, 0.73), V(0.1, 0.76), V(0, 0.76)], M.trim));
-  // cape
-  const cape = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.32, 0.95, 18, 1, true, Math.PI * 0.6, Math.PI * 0.8), M.cloth); cape.position.set(0, 0.5, -0.02); cape.material = M.cloth; body.add(cape);
-  const head = new THREE.Group(); head.position.y = 1.12; body.add(head);
-  head.add(face(M, side, 0.075));
-  const hair = mesh(new THREE.SphereGeometry(0.085, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.6), M.trim === M.trim ? (side === 'w' ? M.trim : M.cloth) : M.cloth, 0, 0.01, -0.012); head.add(hair);
-  const hairBack = mesh(new THREE.CylinderGeometry(0.07, 0.05, 0.24, 12), side === 'w' ? M.trim : M.cloth, 0, -0.1, -0.05); head.add(hairBack);
-  // tiara
-  const tiara = new THREE.Group(); tiara.position.y = 0.06; head.add(tiara);
-  tiara.add(mesh(new THREE.TorusGeometry(0.075, 0.01, 6, 20), M.trim)).rotation.x = Math.PI / 2;
-  for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2; const sp = mesh(new THREE.ConeGeometry(0.014, i % 2 ? 0.05 : 0.08, 5), M.trim, Math.sin(a) * 0.075, 0.03, Math.cos(a) * 0.075); tiara.add(sp); }
-  tiara.add(mesh(new THREE.OctahedronGeometry(0.018), M.glow, 0, 0.03, 0.08));
-  // arm with floating orb
-  const arm = mesh(new THREE.CylinderGeometry(0.03, 0.035, 0.28, 8), M.body, 0.15, 0.86, 0.06); arm.rotation.z = 0.9; arm.rotation.x = -0.4; body.add(arm);
-  const orb = new THREE.Group(); orb.position.set(0.3, 1.0, 0.14); body.add(orb);
+  const g = new THREE.Group(); g.add(pedestal(M));
+  const H = 1.3, hair = side === 'w' ? M.trim : M.cloth;
+  const body = figure(M, side, H, { robe: 0.3, hair, cloakR: 0.34, cloakMat: M.cloth, collar: M.trim });
+  body.position.y = 0.1; g.add(body);
+  const head = body.userData.head;
+  const tiara = new THREE.Group(); tiara.position.y = 0.065 * H; head.add(tiara);
+  const tr = mesh(new THREE.TorusGeometry(0.075 * H, 0.008 * H, 6, 24), M.trim); tr.rotation.x = Math.PI / 2; tiara.add(tr);
+  for (let i = 0; i < 9; i++) { const a = (i / 8 - 0.5) * Math.PI * 1.2; const sp = mesh(new THREE.ConeGeometry(0.011 * H, (i === 4 ? 0.1 : i % 2 ? 0.05 : 0.07) * H, 5), M.trim, Math.sin(a) * 0.075 * H, 0.03 * H, Math.cos(a) * 0.075 * H); tiara.add(sp); }
+  tiara.add(mesh(new THREE.OctahedronGeometry(0.018 * H), M.glow, 0, 0.05 * H, 0.08 * H));
+  // right arm raised with the orb, left arm down
+  body.add(limb([0.15 * H, 0.7 * H, 0], [0.24 * H, 0.62 * H, 0.08 * H], 0.03 * H, M.body));
+  body.add(limb([0.24 * H, 0.62 * H, 0.08 * H], [0.26 * H, 0.76 * H, 0.16 * H], 0.026 * H, M.body));
+  body.add(limb([-0.15 * H, 0.7 * H, 0], [-0.19 * H, 0.52 * H, 0.04 * H], 0.03 * H, M.body));
+  body.add(limb([-0.19 * H, 0.52 * H, 0.04 * H], [-0.17 * H, 0.38 * H, 0.08 * H], 0.026 * H, M.body));
+  const orb = new THREE.Group(); orb.position.set(0.27 * H, 0.86 * H, 0.18 * H); body.add(orb);
   orb.add(mesh(new THREE.SphereGeometry(0.05, 16, 12), M.glow));
-  const ring = mesh(new THREE.TorusGeometry(0.075, 0.006, 6, 24), M.trim); orb.add(ring); orb.userData.ring = ring;
-  g.userData = { body, orb, h: 1.45, head };
+  const ring = mesh(new THREE.TorusGeometry(0.08, 0.006, 6, 24), M.trim); orb.add(ring); orb.userData.ring = ring;
+  g.userData = { body, orb, h: H + 0.12, head };
   return g;
 }
 function king(M, side) {
-  const g = new THREE.Group(), body = new THREE.Group(); g.add(pedestal(M)); g.add(body); body.position.y = 0.1;
-  body.add(lathe([V(0, 0), V(0.32, 0), V(0.31, 0.06), V(0.26, 0.3), V(0.2, 0.7), V(0.17, 0.95), V(0, 0.98)], M.body));
-  body.add(lathe([V(0.322, 0), V(0.33, 0.03), V(0.31, 0.06), V(0, 0.06)], M.trim));
-  const cape = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.36, 1.0, 20, 1, true, Math.PI * 0.55, Math.PI * 0.9), M.cloth); cape.position.set(0, 0.5, -0.02); body.add(cape);
-  const fur = mesh(new THREE.TorusGeometry(0.17, 0.065, 10, 22), M.fur, 0, 0.95, 0); fur.rotation.x = Math.PI / 2; body.add(fur);
-  body.add(mesh(new THREE.BoxGeometry(0.34, 0.06, 0.24), M.trim, 0, 0.5, 0.0)).scale.set(0.9, 1, 1);
-  const head = new THREE.Group(); head.position.y = 1.1; body.add(head);
-  head.add(face(M, side, 0.085));
-  const beard = mesh(new THREE.ConeGeometry(0.075, 0.18, 12), M.fur, 0, -0.1, 0.045); beard.rotation.x = Math.PI + 0.15; head.add(beard);
-  const crown = new THREE.Group(); crown.position.y = 0.07; head.add(crown);
-  crown.add(lathe([V(0.08, 0), V(0.095, 0.0), V(0.1, 0.06), V(0.085, 0.06), V(0.08, 0.02)], M.trim, 20));
-  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; const sp = mesh(new THREE.ConeGeometry(0.02, 0.08, 4), M.trim, Math.sin(a) * 0.095, 0.1, Math.cos(a) * 0.095); crown.add(sp); crown.add(mesh(new THREE.SphereGeometry(0.012, 6, 5), M.glow, Math.sin(a) * 0.095, 0.145, Math.cos(a) * 0.095)); }
-  crown.add(mesh(new THREE.OctahedronGeometry(0.025), M.glow, 0, 0.04, 0.1));
-  const sw = sword(M, 0.62, 0.05); sw.position.set(0, 0.74, 0.33); sw.rotation.x = 0.1; body.add(sw);
-  for (const sx of [-1, 1]) { const arm = mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.26, 8), M.cloth, sx * 0.07, 0.76, 0.22); arm.rotation.x = 1.2; arm.rotation.z = -sx * 0.3; body.add(arm); }
-  const hand = new THREE.SphereGeometry(0.042, 10, 8); sw.add(mesh(hand, M.skin, -0.035, 0.03, 0.02)); sw.add(mesh(hand, M.skin, 0.035, 0.05, 0.02));
-  g.userData = { body, weapon: sw, h: 1.6, head };
+  const g = new THREE.Group(); g.add(pedestal(M));
+  const H = 1.42, body = figure(M, side, H, { robe: 0.31, fur: true, beard: true, cloakR: 0.38, cloakMat: M.cloth, armor: M.body });
+  body.position.y = 0.1; g.add(body);
+  const head = body.userData.head;
+  const crown = new THREE.Group(); crown.position.y = 0.06 * H; head.add(crown);
+  crown.add(lathe([V(0.07 * H, 0), V(0.085 * H, 0.0), V(0.09 * H, 0.06 * H), V(0.075 * H, 0.06 * H), V(0.07 * H, 0.02 * H)], M.trim, 20));
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; crown.add(mesh(new THREE.ConeGeometry(0.018 * H, 0.08 * H, 4), M.trim, Math.sin(a) * 0.085 * H, 0.09 * H, Math.cos(a) * 0.085 * H)); crown.add(mesh(new THREE.SphereGeometry(0.011 * H, 6, 5), M.glow, Math.sin(a) * 0.085 * H, 0.135 * H, Math.cos(a) * 0.085 * H)); }
+  crown.add(mesh(new THREE.OctahedronGeometry(0.024 * H), M.glow, 0, 0.035 * H, 0.09 * H));
+  const sw = swordFront(body, M, H, 0.56, 0.05);
+  g.userData = { body, weapon: sw, h: H + 0.12, head };
   return g;
 }
 

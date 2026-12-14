@@ -11,11 +11,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const pick = a => a[Math.floor(Math.random() * a.length)];
 
 /* ================= settings and progress ================= */
-const DEF = { name: 'Siz', name2: "Do'stingiz", level: 2, color: 'w', comm: 'on', strict: 1, speed: 1, rot: 1, music: 0.45, sfx: 0.8, muted: false };
+const DEF = { name: 'Siz', name2: "Do'stingiz", level: 2, color: 'w', comm: 'on', strict: 1, speed: 1, rot: 1, music: 0.45, sfx: 0.8, muted: false, cine: 'cine', quality: 'mid', skill: 'nur' };
 let S = Object.assign({}, DEF);
 try { Object.assign(S, JSON.parse(localStorage.getItem('shaxmat.settings') || '{}')); } catch (e) { }
 const save = () => { try { localStorage.setItem('shaxmat.settings', JSON.stringify(S)); } catch (e) { } };
-let P = { round: 0, champion: false, wins: 0, losses: 0, draws: 0 };
+let P = { round: 0, champion: false, wins: 0, losses: 0, draws: 0, coins: 150, owned: ['nur'], rating: 800, lastDaily: '', streak: 0 };
 try { Object.assign(P, JSON.parse(localStorage.getItem('shaxmat.progress') || '{}')); } catch (e) { }
 const saveP = () => { try { localStorage.setItem('shaxmat.progress', JSON.stringify(P)); } catch (e) { } };
 
@@ -34,8 +34,53 @@ const sfx = new Sfx(); sfx.vol = S.sfx; sfx.musicVol = S.music;
 const speech = new Speech();
 const comm = new Commentary();
 let teacher = new Teacher(!!S.strict);
-const board = new Board3D($('#cv'), { onSquare: sq => onSquare(sq), sfx });
-board.speed = S.speed;
+const board = new Board3D($('#cv'), { onSquare: sq => onSquare(sq), sfx, quality: S.quality });
+board.speed = S.speed; board.cineMode = S.cine;
+
+/* ================= coins, rating, shop ================= */
+export const SKILLS = [
+  { id: 'nur', name: 'Sehrli nur', price: 0, color: '#86ecff', desc: "Asl zarba: dushman nurga aylanib parchalanadi." },
+  { id: 'olov', name: 'Olov', price: 300, color: '#ff6a1a', desc: "Dushman alangalanib yonadi va kulga aylanadi." },
+  { id: 'muz', name: 'Muz', price: 500, color: '#8fe8ff', desc: "Dushman muzlab qotadi, so'ng muz parchalariga sochiladi." },
+  { id: 'chaqmoq', name: 'Chaqmoq', price: 700, color: '#c4b4ff', desc: "Osmondan chaqmoq tushadi, dushman uchqunlarga aylanadi." },
+  { id: 'soya', name: 'Soya', price: 900, color: '#9a40ff', desc: "Dushmanni qora tuman yutib, yer ostiga tortadi." },
+  { id: 'oltin', name: 'Oltin', price: 1500, color: '#ffd24a', desc: "Dushman oltinga aylanib, tangalar bo'lib sochiladi." }
+];
+function wallet() { $('#wCoins').textContent = '🪙 ' + P.coins; $('#wRate').textContent = '🏅 ' + Math.round(P.rating); $('#shopCoins').textContent = '🪙 ' + P.coins; }
+function addCoins(n, why) { if (!n) return; P.coins += n; saveP(); wallet(); toast(`+${n} 🪙 ${why || ''}`); sfx.play('coins'); }
+function openShop() {
+  const l = $('#shopList'); l.innerHTML = '';
+  for (const k of SKILLS) {
+    const own = P.owned.includes(k.id), eq = S.skill === k.id;
+    const d = document.createElement('div'); d.className = 'sk' + (eq ? ' eq' : '');
+    d.innerHTML = `<div class="orb" style="background:radial-gradient(circle at 35% 35%,#fff,${k.color} 45%,#0000 72%);color:${k.color}"></div><div class="tx"><b>${k.name}</b><small>${k.desc}</small></div>` +
+      (eq ? '<span class="gold">✓ Tanlangan</span>' : own ? `<button class="btn" data-eq="${k.id}">Tanlash</button>` : `<button class="btn main" data-buy="${k.id}">🪙 ${k.price}</button>`);
+    l.appendChild(d);
+  }
+  wallet(); $('#shop').classList.remove('hide');
+}
+$('#shop').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; sfx.play('click');
+  if (b.dataset.a === 'close') { $('#shop').classList.add('hide'); return; }
+  if (b.dataset.eq) { S.skill = b.dataset.eq; save(); openShop(); return; }
+  if (b.dataset.buy) {
+    const k = SKILLS.find(x => x.id === b.dataset.buy);
+    if (P.coins < k.price) { toast(`Tanga yetmaydi: yana ${k.price - P.coins} 🪙 kerak`); return; }
+    P.coins -= k.price; P.owned.push(k.id); S.skill = k.id; save(); saveP(); sfx.play('buy'); toast(`${k.name} zarbasi sizniki!`); openShop();
+  }
+});
+// daily reward: grows with the streak of days in a row
+function daily() {
+  const today = new Date().toDateString(); if (P.lastDaily === today) return;
+  const yest = new Date(Date.now() - 864e5).toDateString();
+  P.streak = P.lastDaily === yest ? P.streak + 1 : 1; P.lastDaily = today;
+  const amt = 100 + 25 * Math.min(P.streak - 1, 6);
+  P.coins += amt; saveP();
+  $('#dailyAmt').textContent = '+' + amt + ' 🪙'; $('#dailyTxt').textContent = P.streak > 1 ? `Ketma-ket ${P.streak}-kun! Ertaga yana ko'proq.` : "Har kuni kirsangiz, sovg'a kattalashib boradi.";
+  $('#daily').classList.remove('hide'); sfx.play('coins');
+}
+$('#daily').addEventListener('click', e => { if (e.target.closest('[data-a]')) { $('#daily').classList.add('hide'); wallet(); } });
+function rate(score, oppElo) { const exp = 1 / (1 + Math.pow(10, (oppElo - P.rating) / 400)); const d = Math.round(24 * (score - exp)); P.rating = Math.max(100, P.rating + d); return d; }
 
 /* ================= voice and subtitles ================= */
 // who: A Azamat (man), B Dilnoza (woman), T teacher, N news anchor
@@ -119,7 +164,8 @@ function showMenu() {
   hush(); G = null; board.clearArrows(); board.highlight({});
   $('#hud').classList.add('hide'); $('#menu').classList.remove('hide');
   $('#crown').classList.toggle('hide', !P.champion);
-  sfx.startMusic('calm');
+  wallet(); sfx.startMusic('calm');
+  setTimeout(daily, 900);
 }
 $('#menu').addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b) return; sfx.play('click');
@@ -129,6 +175,7 @@ $('#menu').addEventListener('click', e => {
   else if (a === 'pvp') newGame({ mode: 'pvp' });
   else if (a === 'champ') openChamp();
   else if (a === 'settings') openSettings();
+  else if (a === 'shop') openShop();
 });
 let setupMode = 'bot';
 function openSetup(mode) {
@@ -166,7 +213,7 @@ $('#champ').addEventListener('click', e => {
 function openSettings() {
   $('#sName').value = S.name; $('#sName2').value = S.name2;
   const set = (id, v) => $$(`#${id} .chip`).forEach(c => c.classList.toggle('on', c.dataset.v === String(v)));
-  set('sComm', S.comm); set('sStrict', S.strict); set('sSpeed', S.speed); set('sRot', S.rot);
+  set('sComm', S.comm); set('sStrict', S.strict); set('sSpeed', S.speed); set('sRot', S.rot); set('sCine', S.cine); set('sQual', S.quality);
   $('#sMusic').value = S.music; $('#sSfx').value = S.sfx;
   const st = speech.status();
   $('#sVoice').textContent = st === 'uz' ? "✓ O'zbekcha ovoz tayyor" : st === 'preparing' || st === 'init' ? 'Ovoz tayyorlanmoqda...' : "Ovoz yo'q — faqat yozuv";
@@ -177,7 +224,7 @@ $('#settings').addEventListener('click', e => {
   if (c) {
     const id = c.parentElement.id, v = c.dataset.v;
     $$(`#${id} .chip`).forEach(x => x.classList.toggle('on', x === c));
-    if (id === 'sComm') S.comm = v; if (id === 'sStrict') { S.strict = +v; teacher = new Teacher(!!S.strict); } if (id === 'sSpeed') { S.speed = +v; board.speed = S.speed; } if (id === 'sRot') S.rot = +v;
+    if (id === 'sComm') S.comm = v; if (id === 'sStrict') { S.strict = +v; teacher = new Teacher(!!S.strict); } if (id === 'sSpeed') { S.speed = +v; board.speed = S.speed; } if (id === 'sRot') S.rot = +v; if (id === 'sCine') { S.cine = v; board.cineMode = v; } if (id === 'sQual') { S.quality = v; board.setQuality(v); }
     save(); return;
   }
   const b = e.target.closest('[data-a]');
@@ -204,6 +251,11 @@ function newGame(o) {
   const chess = new Chess(o.fen || START);
   G = { o, mode: o.mode, chess, pl: players(o), sel: null, busy: false, sans: [], evalW: 0.2, best: null, an: null, over: false, opening: null, plies: 0, gen: (G ? G.gen : 0) + 1 };
   board.setPosition(chess);
+  // attack effects: yours from the shop; strong bots bring their own
+  const botSkill = lv => lv >= 3 ? pick(['olov', 'muz', 'chaqmoq', 'soya']) : lv >= 1 ? pick(['nur', 'olov', 'muz']) : 'nur';
+  for (const sd of ['w', 'b']) board.skill[sd] = G.pl[sd].human ? S.skill : botSkill(G.pl[sd].level || 0);
+  if (G.mode === 'pvp') board.skill.b = S.skill === 'nur' ? 'soya' : S.skill;
+  G.capCoins = 0;
   const human = G.mode === 'pvp' ? 'w' : (G.pl.w.human ? 'w' : 'b');
   board.setSide(human, true);
   $('#pW .nm').textContent = G.pl.w.name; $('#pB .nm').textContent = G.pl.b.name;
@@ -304,6 +356,7 @@ async function play(m) {
   await board.move(info);
   if (!G || G.gen !== gen) return;
   c.make(m); G.sans.push(san); G.plies++; G.last = { from: m.from, to: m.to };
+  if (m.cap && mover.human && G.mode !== 'pvp') G.capCoins += { 1: 2, 2: 6, 3: 6, 4: 10, 5: 18 }[typeOf(m.cap)] || 0;
   const status = c.status(), check = c.inCheck();
   if (check && !status) sfx.play('check');
   updateHud();
@@ -378,7 +431,16 @@ async function endGame(st, reason) {
   if (G.mode !== 'pvp') { if (humanWon) P.wins++; else if (winSide) P.losses++; else P.draws++; }
   let champNow = false, nextRound = false;
   if (G.mode === 'champ' && humanWon) { if (G.o.round >= CHAMP.length - 1) { P.champion = true; champNow = true; } else { P.round = G.o.round + 1; nextRound = true; } }
+  // coins and rating
+  let coins = G.capCoins || 0, dRate = null;
+  if (G.mode !== 'pvp') {
+    const lv = (G.pl.w.human ? G.pl.b : G.pl.w).level || 0;
+    if (humanWon) coins += 40 * (lv + 1) + (G.mode === 'champ' ? 150 * (G.o.round + 1) : 0) + (champNow ? 2000 : 0);
+    else if (!winSide) coins += 15 + 5 * lv;
+    if (G.mode !== 'teach') dRate = rate(humanWon ? 1 : winSide ? 0 : 0.5, LEVELS[lv].elo);
+  }
   saveP();
+  if (coins) setTimeout(() => addCoins(coins, humanWon ? "g'alaba uchun" : ''), 1500);
   sfx.play(winSide ? (humanWon || G.mode === 'pvp' ? 'win' : 'lose') : 'check');
   await waitTalk(15000);
   if (!G) return;
@@ -386,7 +448,8 @@ async function endGame(st, reason) {
   if (winner && (humanWon || G.mode === 'pvp')) await showNews({ winner: winner.name, loser: loser.name, moves: Math.ceil(G.plies / 2), champion: champNow, round: G.mode === 'champ' ? G.o.round + 1 : 0 });
   if (!G) return;
   $('#overT').textContent = winSide ? (G.mode === 'pvp' ? `${winner.name} yutdi!` : humanWon ? (champNow ? '👑 JAHON CHEMPIONI!' : "G'alaba!") : "Mag'lubiyat") : 'Durang';
-  $('#overW').textContent = { mat: 'Mat', pat: 'Pat', takror: 'Uch marta takrorlanish', '50': 'Ellik yurish qoidasi', kuch: 'Mat uchun kuch yetmaydi', taslim: 'Taslim bo\'ldi' }[why] + (nextRound ? ` — keyingi bosqich: ${CHAMP[P.round].name}` : '');
+  G.overExtra = (coins ? `  •  +${coins} 🪙` : '') + (dRate !== null ? `  •  Reyting ${dRate >= 0 ? '+' : ''}${dRate} (${Math.round(P.rating)})` : '');
+  $('#overW').textContent = { mat: 'Mat', pat: 'Pat', takror: 'Uch marta takrorlanish', '50': 'Ellik yurish qoidasi', kuch: 'Mat uchun kuch yetmaydi', taslim: 'Taslim bo\'ldi' }[why] + (nextRound ? ` — keyingi bosqich: ${CHAMP[P.round].name}` : '') + G.overExtra;
   $('#againB').textContent = nextRound ? 'Keyingi bosqich' : 'Yana o\'ynash';
   $('#over').classList.remove('hide');
 }
@@ -459,6 +522,7 @@ $('#pause').addEventListener('click', e => {
   if (b.dataset.a === 'exit') showMenu();
 });
 $('[data-a=mute]').textContent = S.muted ? '🔇' : '🔊';
+wallet();
 window.addEventListener('unhandledrejection', e => { if (e.reason === 'undone') e.preventDefault(); });
 // hardware back button (Android)
 window.__back = () => {
@@ -466,3 +530,5 @@ window.__back = () => {
   if (G) { $('#pause').classList.remove('hide'); return true; }
   return false;
 };
+// test hooks (only with #debug in the address)
+if (location.hash === '#debug') window.__dbg = { G: () => G, onSquare, newGame, showNews, board, say };

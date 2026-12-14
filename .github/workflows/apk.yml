@@ -14,13 +14,17 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.7' }
-      - name: Build APK
+      - name: Build APK (unsigned; it is signed with the QMG key outside GitHub)
         run: gradle :app:assembleRelease --no-daemon
-      - name: Rename
-        run: cp app/build/outputs/apk/release/app-release.apk Shaxmat3D.apk && ls -la Shaxmat3D.apk
+      - name: Align
+        run: |
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          $BT/zipalign -f -p 4 app/build/outputs/apk/release/app-release-unsigned.apk Shaxmat3D_unsigned.apk
+          ls -la Shaxmat3D_unsigned.apk
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: shaxmat-v${{ github.run_number }}
-          name: Shaxmat 3D v${{ github.run_number }}
+          tag_name: shaxmat-build-${{ github.run_number }}
+          name: Shaxmat 3D build ${{ github.run_number }}
+          prerelease: true
           make_latest: false
-          files: Shaxmat3D.apk
+          files: Shaxmat3D_unsigned.apk

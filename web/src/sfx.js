@@ -39,6 +39,11 @@ export class Sfx {
       case 'draw': this.noise(t, 0.35, 0.25, 'bandpass', 2500, 7000, 6); break;
       case 'slash': this.noise(t, 0.22, 0.5, 'bandpass', 900, 4000, 1.5); this.osc('triangle', 2100, t + 0.08, 0.5, 0.12); this.osc('sine', 3170, t + 0.08, 0.6, 0.07); break;
       case 'shatter': for (let i = 0; i < 9; i++) this.osc('sine', 1800 + Math.random() * 3500, t + i * 0.025 + Math.random() * 0.03, 0.18, 0.07); this.noise(t, 0.4, 0.4, 'highpass', 2000); this.osc('sine', 120, t, 0.35, 0.4, null, 50); break;
+      case 'clang': [1850, 2630, 3900, 5200].forEach((f, i) => this.osc('triangle', f, t, 0.5 - i * 0.08, 0.13 / (i + 1))); this.noise(t, 0.08, 0.4, 'highpass', 3000); break;
+      case 'ice': for (let i = 0; i < 6; i++) this.osc('sine', 2600 + Math.random() * 2600, t + i * 0.04, 0.4, 0.07); this.noise(t, 0.5, 0.2, 'highpass', 5000); break;
+      case 'burn': this.noise(t, 1.4, 0.35, 'lowpass', 1800, 400, 0.7); this.osc('sine', 90, t, 1.2, 0.3, null, 50); break;
+      case 'coins': for (let i = 0; i < 14; i++) this.osc('triangle', 2200 + Math.random() * 1800, t + i * 0.05 + Math.random() * 0.04, 0.25, 0.06); break;
+      case 'buy': [784, 988, 1319].forEach((f, i) => this.osc('triangle', f, t + i * 0.07, 0.4, 0.12)); break;
       case 'charge': this.osc('sine', 220, t, 0.5, 0.2, null, 880); this.osc('triangle', 330, t, 0.5, 0.1, null, 1320); break;
       case 'zap': this.noise(t, 0.15, 0.4, 'highpass', 3000); this.osc('square', 140, t, 0.12, 0.12, null, 60); break;
       case 'whoosh': this.noise(t, 0.45, 0.25, 'bandpass', 400, 2400, 2); break;
