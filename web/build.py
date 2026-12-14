@@ -1,0 +1,12 @@
+import subprocess, base64, json
+run = lambda args: subprocess.run(["npx", "esbuild"] + args, check=True)
+run(["src/worker.js", "--bundle", "--format=iife", "--minify", "--target=es2020", "--outfile=dist/worker.js", "--log-level=warning"])
+run(["src/main.js", "--bundle", "--format=iife", "--minify", "--target=es2020", "--outfile=dist/app.js", "--log-level=warning"])
+worker = open("dist/worker.js").read()
+js = "var __WORKER_SRC=" + json.dumps(worker) + ";\n" + open("dist/app.js").read()
+js = js.replace("</script", "<\\/script")
+img = lambda p: "data:image/jpeg;base64," + base64.b64encode(open(p, "rb").read()).decode()
+html = open("src/index.html").read().replace("IMG_ORION", img("src/img/orion.jpg")).replace("IMG_MENU", img("src/img/menu.jpg"))
+html = html.replace("<script>/*APP*/</script>", "<script>" + js + "</script>")
+open("dist/index.html", "w").write(html)
+print(len(html) // 1024, "KB")
