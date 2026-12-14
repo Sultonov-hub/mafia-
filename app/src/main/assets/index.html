@@ -1,0 +1,1201 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Orion AI</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-action: none;
+    -webkit-user-select: none; user-select: none; font-family: system-ui, -apple-system, Roboto, sans-serif; }
+  canvas { position: fixed; left: 0; right: 0; top: 58px; bottom: 242px; width: 100%; height: calc(100% - 300px); display: block; }
+  button { font-family: inherit; -webkit-tap-highlight-color: transparent; }
+  #top { position: fixed; left: 0; right: 0; top: 0; height: 58px; display: flex; align-items: center; gap: 10px;
+    padding: 0 14px; box-sizing: border-box; border-bottom: 1px solid #0f1c21; z-index: 3; }
+  #top .brand { color: #e6f3f8; font-size: 19px; font-weight: 600; }
+  #top .sp { flex: 1; }
+  #pbtn { background: none; border: 0; color: #6f8a95; font-size: 16px; padding: 8px 4px; }
+  #gear { width: 42px; height: 42px; border-radius: 21px; border: 1px solid #1b2a31; background: #0b1316; color: #9fb4bd; font-size: 20px; }
+  #pmenu { position: fixed; top: 62px; left: 14px; right: 14px; max-width: 360px; margin-left: auto; background: #0e171b;
+    border: 1px solid #1f3038; border-radius: 18px; padding: 10px 6px; display: none; z-index: 5; box-shadow: 0 12px 40px rgba(0,0,0,.6); }
+  #pmenu .h { color: #6f8a95; font-size: 14px; padding: 6px 14px 8px; }
+  #pmenu .p { display: flex; align-items: center; gap: 14px; width: 100%; padding: 13px 14px; border: 0; background: none;
+    color: #e6f3f8; font-size: 17px; text-align: left; border-radius: 12px; }
+  #pmenu .p.on { background: #13252c; }
+  #pmenu .p .ic { width: 24px; text-align: center; font-size: 19px; }
+  #pmenu .p .tx { flex: 1; }
+  #pmenu .p .d { display: block; font-size: 12px; color: #6f8a95; margin-top: 2px; }
+  #pmenu .b18 { background: #3a2a12; color: #ffb14a; font-size: 12px; padding: 3px 9px; border-radius: 10px; }
+  #age { display: none; padding: 6px 14px 4px; color: #ffcf8a; font-size: 14px; line-height: 1.4; }
+  #age div { display: flex; gap: 8px; margin-top: 10px; }
+  #age button { flex: 1; padding: 10px; border: 0; border-radius: 10px; font-size: 15px; font-weight: 600; }
+  #stage { position: fixed; left: 0; right: 0; top: 58px; bottom: 210px; z-index: 1; }
+  #bottom { position: fixed; left: 0; right: 0; bottom: 0; padding: 0 16px 18px; box-sizing: border-box; z-index: 2; }
+  #status { text-align: center; color: #e6f3f8; font-size: 18px; margin-bottom: 6px; }
+  #status .mic { color: #ff5a6a; }
+  #how { text-align: center; color: #5d7480; font-size: 13px; margin-bottom: 14px; min-height: 1em; }
+  .seg { display: flex; background: #0b1316; border: 1px solid #1b2a31; border-radius: 30px; padding: 4px; }
+  .seg button { flex: 1; border: 0; background: none; color: #6f8a95; font-size: 15px; padding: 12px 6px; border-radius: 26px; }
+  .seg button.on { background: #1a2c33; color: #e6f3f8; box-shadow: 0 1px 6px rgba(0,0,0,.4); }
+  .row2 { display: flex; gap: 12px; margin-top: 14px; }
+  .row2 button { flex: 1; padding: 15px; border-radius: 30px; font-size: 17px; font-weight: 600; border: 1px solid #1b2a31; }
+  #bcaps { background: #0b1316; color: #cfe9f2; }
+  #bcaps.off { color: #5d7480; }
+  #bend { background: #a3263a; color: #fff; border-color: #a3263a; }
+  #cap { position: fixed; left: 6%; right: 6%; bottom: 218px; text-align: center; color: #8fa3ad; max-height: 84px; overflow: hidden;
+    font-size: 16px; line-height: 1.4; pointer-events: none; transition: opacity .4s; z-index: 1; }
+  #cap .you { color: #6d7f88; font-size: 14px; margin-bottom: 6px; min-height: 1em; }
+  #cap .me { color: #cfe9f2; min-height: 1em; }
+  #hint { position: fixed; left: 4%; right: 4%; top: 66px; text-align: center; color: #7d939c;
+    font-size: 13px; pointer-events: none; transition: opacity .6s; z-index: 1; }
+  #set { position: fixed; inset: 0; z-index: 10; background: rgba(0,0,0,.92); color: #d8e6ec; display: none;
+    overflow-y: auto; padding: 28px 22px 40px; box-sizing: border-box; touch-action: auto; }
+  #set h2 { margin: 0 0 18px; font-weight: 600; font-size: 22px; color: #35e6ff; }
+  #set label { display: block; margin: 16px 0 6px; font-size: 14px; color: #9fb4bd; }
+  #set input[type=text], #set input[type=password], #set select { width: 100%; box-sizing: border-box;
+    padding: 12px; border-radius: 10px; border: 1px solid #22343c; background: #0b1316; color: #e6f3f8; font-size: 16px; }
+  #set input[type=range] { width: 100%; }
+  #set .row { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; font-size: 15px; }
+  #set .row input { width: 22px; height: 22px; }
+  #set small { display: block; color: #6b8089; margin-top: 6px; font-size: 12px; line-height: 1.4; }
+  #set .btns { display: flex; gap: 10px; margin-top: 26px; }
+  #set button { flex: 1; padding: 14px; border: 0; border-radius: 12px; font-size: 16px; font-weight: 600; }
+  #set .main { background: #35e6ff; color: #001318; }
+  #set .alt { background: #18262c; color: #cfe9f2; }
+  #set h3 { margin: 30px 0 8px; font-size: 17px; color: #35e6ff; font-weight: 600; }
+  #memstat { font-size: 14px; color: #cfe9f2; }
+  #memlist { margin-top: 8px; max-height: 260px; overflow-y: auto; }
+  #memlist .it { display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin-top: 6px;
+    background: #0b1316; border: 1px solid #1b2a31; border-radius: 10px; font-size: 14px; color: #cfe9f2; }
+  #memlist .it span { flex: 1; }
+  #memlist .it i { font-style: normal; color: #6b8089; font-size: 12px; }
+  #memlist .it button { flex: 0 0 auto; padding: 4px 10px; font-size: 14px; background: #241418; color: #ff8a96; border-radius: 8px; }
+</style>
+</head>
+<body>
+<canvas id="face"></canvas>
+<div id="top">
+  <div class="brand">Orion AI</div>
+  <button id="pbtn"><span id="pname">Mehribon</span> ▾</button>
+  <div class="sp"></div>
+  <button id="gear" aria-label="Sozlamalar">⚙</button>
+</div>
+<div id="pmenu">
+  <div class="h">Xarakterni o'zgartirish</div>
+  <div id="plist"></div>
+  <div id="age">Bu xarakter qo'pol gapiradi va so'kinishi mumkin. Siz 18 yoshdan kattamisiz?
+    <div><button id="age-no" style="background:#18262c;color:#cfe9f2">Yo'q</button><button id="age-yes" style="background:#ffb14a;color:#201300">Ha, 18+</button></div>
+  </div>
+</div>
+<div id="stage"></div>
+<div id="cap"><div class="you" id="you"></div><div class="me" id="me"></div></div>
+<div id="hint"></div>
+<div id="bottom">
+  <div id="status"></div>
+  <div id="how"></div>
+  <div class="seg"><button id="tfree">🎙 Bosmasdan gapirish</button><button id="tptt">✋ Bosib gapirish</button></div>
+  <div class="row2"><button id="bcaps">Subtitrlar</button><button id="bend">✕ Tugatish</button></div>
+</div>
+
+<div id="set">
+  <h2>Orion sozlamalari</h2>
+
+  <h3>Orion ovozi — oflayn oʻzbekcha (Gapiring)</h3>
+  <div id="gapistat"></div>
+  <label for="gapivoice">Ovoz</label>
+  <select id="gapivoice"><option value="m1">Erkak ovozi</option><option value="f1">Ayol ovozi</option></select>
+  <label for="gapistyle">Gapirish uslubi</label>
+  <select id="gapistyle">
+    <option value="host">Boshlovchi — hikoyachi ohangi (hadis, hikoya, uzun javoblar uchun)</option>
+    <option value="live">Jonli — his-tuygʻuli (jahl, kulgi, xafalik ovozda bilinadi)</option>
+    <option value="mix">Aralash — qisqa gaplar jonli, uzunlari hikoyachi</option>
+  </select>
+  <small>Ovoz telefonning oʻzida yaratiladi: internet, kalit va kredit kerak emas, cheklovsiz. Raqamlar, sanalar, foizlar va pullar soʻz bilan oʻqiladi. Ovoz modeli: Gapiring v2 — islomov, CC BY 4.0.</small>
+  <div id="oldvoice" style="display:none">
+  <label for="elkey">ElevenLabs API kaliti</label>
+  <input id="elkey" type="password" placeholder="sk_..." autocomplete="off">
+  <small>Kalit kiritilsa, Orion ElevenLabs'ning o'zbekcha ovozida, his-tuyg'u bilan gapiradi. Har bir aytilgan gap telefonga saqlanadi: keyin internetsiz ham shu ovozda aytiladi va qayta kredit sarflamaydi.</small>
+
+  <label for="elvoice">Ovoz ID (voice_id)</label>
+  <input id="elvoice" type="text" placeholder="GihEveazmM3kBU67ciBo">
+  <small>Standart: "Orion - Uzbek" (GihEveazmM3kBU67ciBo). Bepul tarifda faqat "My Voices" ichidagi o'zingiz yaratgan ovozlar ishlaydi, Voice Library ovozlari API orqali ishlamaydi.</small>
+
+  <label for="elmodel">Model</label>
+  <input id="elmodel" type="text" placeholder="eleven_v4">
+  <small>eleven_v4 o'zbekchani qo'llaydi. Ishlamasa, o'zim eleven_v3 ga o'taman.</small>
+
+  <div class="btns"><button class="alt" id="eltest">🔊 ElevenLabs'ni tekshirish</button></div>
+  <div id="eltestres"></div>
+  <div id="pfstat"></div>
+  <div class="btns"><button class="alt" id="prefetch">⬇ Oflayn ovozlarni tayyorlash</button></div>
+  <small>Tayyor javoblarning hammasini bir marta ElevenLabs ovozida yuklab oladi. Shundan keyin ular internetsiz ham Orion ovozida aytiladi.</small>
+
+  <label for="voice">Zaxira ovoz (ElevenLabs ishlamasa)</label>
+  <select id="voice"></select>
+  <small>"O'zbekcha — Google tabiiy ovozi" Gemini kaliti bilan bepul ishlaydi va sof o'zbekcha gapiradi. Internet yoki bepul limit bo'lmasa, vaqtincha telefon ovoziga o'taman (unda turkcha ovoz o'zbekchani eng yaxshi o'qiydi).</small>
+
+  </div>
+  <label for="rate">Ovoz tezligi (faqat zaxira telefon ovozi uchun)</label>
+  <input id="rate" type="range" min="0.7" max="1.3" step="0.05">
+
+  <label for="lang">Men qaysi tilda eshitay</label>
+  <select id="lang">
+    <option value="uz-UZ">O'zbekcha</option>
+    <option value="ru-RU">Ruscha</option>
+    <option value="en-US">Inglizcha</option>
+  </select>
+
+  <div class="row"><span>Doimiy suhbat (javobdan keyin yana tinglayman)</span><input id="convo" type="checkbox"></div>
+  <div class="row"><span>Yozuvlarni ko'rsatish</span><input id="caps" type="checkbox"></div>
+
+  <label for="gkey">Aqlli javoblar: Google Gemini API kaliti (bepul)</label>
+  <input id="gkey" type="password" placeholder="AIza..." autocomplete="off">
+  <small>aistudio.google.com saytidan bepul olinadi. Gemini faqat javobni oʻylab topadi — ovozda esa har doim Orionning oflayn oʻzbekcha ovozi gapiradi. Internet boʻlmasa, oʻzim bilganim va oʻrganganlarim bilan javob beraman.</small>
+
+  <label for="gmodel">Gemini modeli (bo'sh qoldirsangiz, o'zim tanlayman)</label>
+  <input id="gmodel" type="text" placeholder="avtomatik">
+
+  <div style="display:none">
+  <label for="gvoice">O'zbekcha ovoz turi (Google tabiiy ovozi uchun)</label>
+  <select id="gvoice">
+    <option value="Puck">Puck — erkak, quvnoq</option>
+    <option value="Achird">Achird — erkak, do'stona</option>
+    <option value="Charon">Charon — erkak, vazmin</option>
+    <option value="Orus">Orus — erkak, qat'iy</option>
+    <option value="Leda">Leda — ayol, yosh</option>
+    <option value="Kore">Kore — ayol, qat'iy</option>
+    <option value="Aoede">Aoede — ayol, yengil</option>
+    <option value="Sulafat">Sulafat — ayol, iliq</option>
+  </select>
+  </div>
+
+  <h3>Oflayn quloq</h3>
+  <div id="earstat"></div>
+  <small>Internet bo'lmasa yoki Google o'zbekchani tanimasa, Orion telefonning o'zidagi o'zbekcha nutq modeli bilan eshitadi.</small>
+
+  <h3>Bilimlar (o'zi o'rganadi)</h3>
+  <div id="knowstat"></div>
+  <div id="knowlist"></div>
+  <small>Bilmagan narsasini so'raydi: tushuntirsangiz, "Xaaa, endi tushundim" deb eslab qoladi va keyin so'rasangiz o'zi aytib beradi. Gemini bergan javoblar ham saqlanadi va internetsiz ishlaydi. Ovoz bilan: "O'rgan: X — bu ...", "Nechta so'z bilasan?".</small>
+  <div class="btns"><button class="alt" id="knowwipe">Bilimlarni tozalash</button></div>
+
+  <h3>Xotira</h3>
+  <div id="memstat"></div>
+  <div id="memlist"></div>
+  <small>Gaplashganda o'zim o'rganaman. Ovoz bilan ham boshqarsa bo'ladi: "Eslab qol: ...", "Tuzat: X emas, Y", "Ismim ...", "Nimalarni eslab qolding?", "Unut: ...".</small>
+  <div class="btns"><button class="alt" id="memwipe">Xotirani tozalash</button></div>
+
+  <h3>O'z ovozingiz</h3>
+  <small>O'z ovozingizdan Orion uchun cheksiz, internetsiz ishlaydigan ovoz modeli yasash uchun 280 ta gapni o'qib yozasiz. Yozuvlar telefonda saqlanib boradi, oxirida ZIP qilib olasiz.</small>
+  <div class="btns"><button class="alt" id="studio-open">🎙 Ovoz studiyasini ochish</button></div>
+
+  <div class="btns">
+    <button class="alt" id="test">Ovozni sinash</button>
+    <button class="main" id="save">Saqlash</button>
+  </div>
+</div>
+
+<script src="brain.js"></script>
+<script src="memory.js"></script>
+<script src="replies.js"></script>
+<script src="learn.js"></script>
+<script src="corpus.js"></script>
+<script src="studio.js"></script>
+<script>
+'use strict';
+// ---------------------------------------------------------------- native bridge (Android) or browser fallback
+var Native = window.Android || (function () {
+  var rec = null, SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  return {
+    hasMic: function () { return !!SR; },
+    listen: function (lang) {
+      if (!SR) { setTimeout(function () { Orion.onListenError(5); }, 10); return; }
+      rec = new SR(); rec.lang = lang; rec.interimResults = true;
+      rec.onstart = function () { Orion.onListenStart(); };
+      rec.onresult = function (e) {
+        var r = e.results[e.results.length - 1];
+        if (r.isFinal) Orion.onHeard(r[0].transcript); else Orion.onPartial(r[0].transcript);
+      };
+      rec.onerror = function (e) { Orion.onListenError(e.error === 'no-speech' ? 6 : e.error === 'not-allowed' ? 9 : 7); };
+      rec.start();
+    },
+    stopListen: function () { if (rec) rec.abort(); },
+    finishListen: function () { if (rec) rec.stop(); },
+    listenHold: function (lang) { this.listen(lang); },
+    ttsLangs: function () { return '["default"]'; },
+    setVoice: function () { return 'default'; },
+    speak: function (t, p, r) {
+      if (!window.speechSynthesis) { setTimeout(function () { Orion.onSpeakEnd(); }, 1500); return; }
+      var u = new SpeechSynthesisUtterance(t); u.pitch = p; u.rate = r;
+      u.onstart = function () { Orion.onSpeakStart(); }; u.onend = function () { Orion.onSpeakEnd(); };
+      speechSynthesis.cancel(); speechSynthesis.speak(u);
+    },
+    stopSpeak: function () { if (window.speechSynthesis) speechSynthesis.cancel(); },
+    http: function (id, method, url, headers, body) {
+      fetch(url, { method: method, headers: JSON.parse(headers || '{}'), body: body || undefined })
+        .then(function (r) { return r.text().then(function (t) { Orion.onHttp(id, r.status, t); }); })
+        .catch(function (e) { Orion.onHttp(id, 0, String(e)); });
+    },
+    elSpeak: function (key, voice, model, text, lang, stab) {
+      var body = { text: text, model_id: model, voice_settings: { stability: stab, similarity_boost: .75 } };
+      if (lang) body.language_code = lang;
+      fetch('https://api.elevenlabs.io/v1/text-to-speech/' + voice + '?output_format=mp3_44100_128', { method: 'POST',
+        headers: { 'content-type': 'application/json', 'xi-api-key': key }, body: JSON.stringify(body) })
+        .then(function (r) { if (!r.ok) return r.text().then(function (t) { Orion.onElevenError(r.status, t); });
+          return r.blob().then(function (b) { var a = new Audio(URL.createObjectURL(b));
+            a.onplay = function () { Orion.onSpeakStart(); }; a.onended = function () { Orion.onSpeakEnd(); };
+            var pr = a.play(); if (pr && pr.catch) pr.catch(function (e) { Orion.onClipError(String(e)); }); }); })
+        .catch(function (e) { Orion.onElevenError(0, String(e)); });
+    },
+    dataSave: function (n, j) { try { localStorage.setItem('orion.file.' + n, j); } catch (e) {} },
+    dataLoad: function (n) { try { return localStorage.getItem('orion.file.' + n) || ''; } catch (e) { return ''; } },
+    elPrefetch: function (key, voice, model, lang, list) {
+      var a = JSON.parse(list || '[]'), i = 0;
+      (function next() { Orion.onPrefetch(i, a.length, 0, ''); if (i++ < a.length) setTimeout(next, 30); })();
+    },
+    voiceCache: function () { return '{"files":0,"bytes":0}'; },
+    gapiState: function () { return 'none'; },
+    offlineEar: function () { return 'none'; },
+    online: function () { return navigator.onLine; },
+    elTest: function () { setTimeout(function () { Orion.onElTest(-1, 'browser preview'); }, 10); },
+    exit: function () {}
+  };
+})();
+
+// ---------------------------------------------------------------- the face
+var EMO = {
+  neutral:   { w: 1,    h: 1,    r: .30, lid: 0,   slant: 0,    happy: 0,   heart: 0, dy: 0,    asym: 0,   col: [53, 230, 255] },
+  happy:     { w: 1.06, h: .96,  r: .32, lid: 0,   slant: 0,    happy: .6,  heart: 0, dy: -.04, asym: 0,   col: [53, 230, 255] },
+  laugh:     { w: 1.08, h: .9,   r: .32, lid: 0,   slant: 0,    happy: .68, heart: 0, dy: -.05, asym: 0,   col: [80, 240, 200] },
+  sad:       { w: .94,  h: .8,   r: .30, lid: .36, slant: -.5,  happy: 0,   heart: 0, dy: .08,  asym: 0,   col: [90, 140, 255] },
+  angry:     { w: 1,    h: .86,  r: .20, lid: .40, slant: .6,   happy: 0,   heart: 0, dy: .02,  asym: 0,   col: [255, 77, 94] },
+  surprised: { w: .84,  h: 1.28, r: .50, lid: 0,   slant: 0,    happy: 0,   heart: 0, dy: -.06, asym: 0,   col: [53, 230, 255] },
+  love:      { w: 1,    h: 1,    r: .30, lid: 0,   slant: 0,    happy: 0,   heart: 1, dy: -.02, asym: 0,   col: [255, 95, 162] },
+  sleepy:    { w: 1.06, h: .62,  r: .30, lid: .50, slant: -.15, happy: 0,   heart: 0, dy: .10,  asym: 0,   col: [40, 170, 200] },
+  thinking:  { w: .96,  h: .92,  r: .30, lid: .18, slant: .10,  happy: 0,   heart: 0, dy: 0,    asym: .35, col: [53, 230, 255], gx: .45, gy: -.5 },
+  listening: { w: 1.1,  h: 1.08, r: .34, lid: 0,   slant: 0,    happy: 0,   heart: 0, dy: 0,    asym: 0,   col: [53, 230, 255], gx: 0, gy: 0 },
+  confused:  { w: 1,    h: .95,  r: .30, lid: .12, slant: .25,  happy: 0,   heart: 0, dy: 0,    asym: .45, col: [53, 230, 255], gx: -.25, gy: 0 }
+};
+var KEYS = ['w', 'h', 'r', 'lid', 'slant', 'happy', 'heart', 'dy', 'asym'];
+
+var Face = (function () {
+  var cv = document.getElementById('face'), g = cv.getContext('2d');
+  var W = 0, H = 0, dpr = 1;
+  var cur = JSON.parse(JSON.stringify(EMO.neutral)), tgt = EMO.neutral, emoName = 'neutral';
+  var gaze = { x: 0, y: 0 }, gazeT = { x: 0, y: 0 }, nextLook = 0, nextBlink = 0, blinkStart = -1;
+  var SHOT = /[?&]shot=/.test(location.search);
+  var level = 0, levelT = 0, bars = 0, barsT = 0, barMode = 'none', last = performance.now(), t0 = last;
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 3);
+    var rc = cv.getBoundingClientRect();
+    W = rc.width || window.innerWidth; H = rc.height || window.innerHeight;
+    cv.width = W * dpr; cv.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize); resize();
+
+  function rrect(x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+  }
+  function heart(x, y, s) {
+    g.beginPath(); g.moveTo(x, y + s * .35);
+    g.bezierCurveTo(x - s * .9, y - s * .25, x - s * .45, y - s * .95, x, y - s * .42);
+    g.bezierCurveTo(x + s * .45, y - s * .95, x + s * .9, y - s * .25, x, y + s * .35);
+    g.closePath();
+  }
+  function rgb(c, a) { return 'rgba(' + (c[0] | 0) + ',' + (c[1] | 0) + ',' + (c[2] | 0) + ',' + a + ')'; }
+
+  function frame(now) {
+    var dt = Math.min(.05, (now - last) / 1000), t = (now - t0) / 1000; last = now;
+    var k = SHOT ? 1 : 1 - Math.exp(-dt * 9);
+    KEYS.forEach(function (key) { cur[key] += (tgt[key] - cur[key]) * k; });
+    for (var c = 0; c < 3; c++) cur.col[c] += (tgt.col[c] - cur.col[c]) * k;
+
+    // gaze: fixed by emotion, or idle glances around
+    if (tgt.gx !== undefined) { gazeT.x = tgt.gx; gazeT.y = tgt.gy; }
+    else if (now > nextLook) {
+      gazeT = Math.random() < .35 ? { x: 0, y: 0 } : { x: (Math.random() - .5) * 1.2, y: (Math.random() - .5) * .7 };
+      nextLook = now + 1200 + Math.random() * 3000;
+    }
+    var gk = SHOT ? 1 : 1 - Math.exp(-dt * 14);
+    gaze.x += (gazeT.x - gaze.x) * gk; gaze.y += (gazeT.y - gaze.y) * gk;
+
+    // blinking
+    if (!SHOT && now > nextBlink && emoName !== 'love' && emoName !== 'sleepy') { blinkStart = now; nextBlink = now + 2200 + Math.random() * 4000; }
+    var blink = 1;
+    if (blinkStart >= 0) {
+      var p = (now - blinkStart) / 170;
+      if (p >= 1) blinkStart = -1; else blink = 1 - Math.sin(Math.PI * p) * .93;
+    }
+    if (emoName === 'sleepy') blink *= .85 + .15 * Math.sin(t * 1.3);
+
+    levelT *= .92; level += (levelT - level) * .35;
+    bars += ((barMode === 'none' ? 0 : 1) - bars) * k;
+    if (SHOT) level = Math.max(level, .7);
+
+    g.clearRect(0, 0, W, H);
+    var EW = Math.min(W * .27, H * .2), EH = EW * 1.2, sep = EW * .78, cy0 = H * .42;
+    var bob = Math.sin(t * 1.6) * EH * .015;
+    if (emoName === 'happy') bob += Math.abs(Math.sin(t * 5)) * -EH * .03;
+    if (emoName === 'laugh') bob += Math.sin(t * 22) * EH * .035;
+    var shakeX = emoName === 'angry' ? Math.sin(t * 40) * EW * .006 : 0;
+
+    for (var side = -1; side <= 1; side += 2) {
+      var w = EW * cur.w, h = EH * cur.h * blink;
+      if (side === 1) h *= 1 - .35 * cur.asym;
+      var cx = W / 2 + side * sep + gaze.x * EW * .28 + shakeX;
+      var cy = cy0 + cur.dy * EH + gaze.y * EH * .22 + bob;
+      h = Math.max(h, EH * .05);
+
+      g.save();
+      g.globalAlpha = 1 - cur.heart;
+      g.shadowColor = rgb(cur.col, .75); g.shadowBlur = EW * .18;
+      g.fillStyle = rgb(cur.col, 1);
+      rrect(cx - w / 2, cy - h / 2, w, h, Math.min(w, h) * cur.r * 1.6);
+      g.fill();
+      g.shadowBlur = 0;
+      g.fillStyle = '#000';
+      if (cur.lid > .01) {
+        var yl = cy - h / 2 + cur.lid * h, sl = cur.slant * h * .5 * -side;
+        g.beginPath();
+        g.moveTo(cx - w, cy - h); g.lineTo(cx + w, cy - h);
+        g.lineTo(cx + w, yl + sl * 2); g.lineTo(cx - w, yl - sl * 2); g.closePath(); g.fill();
+      }
+      if (cur.happy > .01) {
+        g.beginPath();
+        g.ellipse(cx, cy + h / 2 + h * .12, w * .78, h * cur.happy, 0, 0, Math.PI * 2); g.fill();
+      }
+      g.restore();
+
+      if (cur.heart > .01) {
+        g.save(); g.globalAlpha = cur.heart;
+        g.shadowColor = rgb(cur.col, .8); g.shadowBlur = EW * .2; g.fillStyle = rgb(cur.col, 1);
+        heart(cx, cy, EW * 1.05 * (1 + .08 * Math.sin(t * 8))); g.fill(); g.restore();
+      }
+
+      // a tear rolling from the inner corner when sad
+      if (emoName === 'sad' && side === -1) {
+        var tp = (t % 2.4) / 2.4, tx = cx + w * .28, ty = cy + h / 2 + tp * EH * .9;
+        g.save(); g.globalAlpha = (1 - tp) * .9; g.fillStyle = rgb([120, 170, 255], 1);
+        g.beginPath(); g.moveTo(tx, ty - EW * .07);
+        g.quadraticCurveTo(tx + EW * .05, ty, tx, ty + EW * .04); g.quadraticCurveTo(tx - EW * .05, ty, tx, ty - EW * .07);
+        g.fill(); g.restore();
+      }
+    }
+
+    // floating Z's while asleep
+    if (emoName === 'sleepy' && Orion.mode === 'sleeping') {
+      g.save(); g.fillStyle = rgb(cur.col, 1); g.textAlign = 'center';
+      for (var z = 0; z < 3; z++) {
+        var zp = ((t * .35 + z / 3) % 1);
+        g.globalAlpha = Math.sin(zp * Math.PI) * .8;
+        g.font = '600 ' + (EW * (.18 + zp * .2)) + 'px sans-serif';
+        g.fillText('z', W / 2 + sep + EW * (.5 + zp * .5), cy0 - EH * (.55 + zp * .9));
+      }
+      g.restore();
+    }
+
+    // thinking dots
+    if (emoName === 'thinking') {
+      g.save(); g.fillStyle = rgb(cur.col, 1);
+      for (var d = 0; d < 3; d++) {
+        g.globalAlpha = .3 + .7 * Math.max(0, Math.sin(t * 5 - d * .8));
+        g.beginPath(); g.arc(W / 2 + (d - 1) * EW * .22, cy0 + EH * 1.05, EW * .055, 0, Math.PI * 2); g.fill();
+      }
+      g.restore();
+    }
+
+    // voice bars: follow the microphone while listening, "talk" while speaking
+    if (bars > .01) {
+      g.save(); g.globalAlpha = bars; g.fillStyle = rgb(cur.col, 1);
+      g.shadowColor = rgb(cur.col, .6); g.shadowBlur = EW * .08;
+      var n = 9, bw = EW * .07, gap = EW * .06, by = cy0 + EH * 1.05;
+      for (var b = 0; b < n; b++) {
+        var mid = 1 - Math.abs(b - (n - 1) / 2) / ((n - 1) / 2) * .6, amp;
+        if (barMode === 'listen') amp = .12 + level * mid * (.7 + .3 * Math.sin(t * 18 + b));
+        else amp = .15 + mid * (.35 + .35 * Math.sin(t * 17 + b * 1.7) * Math.sin(t * 7.3 + b));
+        var bh = Math.max(bw, EW * .5 * Math.abs(amp));
+        var bx = W / 2 + (b - (n - 1) / 2) * (bw + gap) - bw / 2;
+        rrect(bx, by - bh / 2, bw, bh, bw / 2); g.fill();
+      }
+      g.restore();
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  return {
+    set: function (name) { if (!EMO[name]) name = 'neutral'; emoName = name; tgt = EMO[name]; },
+    get: function () { return emoName; },
+    level: function (v) { levelT = Math.max(levelT, v); },
+    bars: function (m) { barMode = m; }
+  };
+})();
+
+// ---------------------------------------------------------------- settings
+var DEF = { voice: 'uzg', rate: 1, lang: 'uz-UZ', convo: true, caps: true, key: '', model: 'claude-haiku-5-5',
+  elKey: '', elVoice: 'GihEveazmM3kBU67ciBo', elModel: 'eleven_v4', gKey: '', gModel: '', gVoice: 'Puck', gTtsModels: [],
+  persona: 'mehribon', talk: 'free', adult: false, v17: false, v20: false, gapiVoice: 'm1', gapiStyle: 'host' };
+var S = (function () {
+  try { var j = JSON.parse(localStorage.getItem('orion.settings') || '{}'); var o = {};
+    for (var k in DEF) o[k] = j.hasOwnProperty(k) ? j[k] : DEF[k]; return o; } catch (e) { return JSON.parse(JSON.stringify(DEF)); }
+})();
+S.key = '';  // online Claude mode removed in 1.2: ignore any key saved by 1.0/1.1
+if (!S.v17) { S.voice = 'uzg'; if (S.gVoice === 'off') S.gVoice = 'Puck'; S.v17 = true;
+  try { localStorage.setItem('orion.settings', JSON.stringify(S)); } catch (e) {} }
+if (!S.v20) {   // 2.0: Orion's own Uzbek ElevenLabs voice and the Uzbek-capable model
+  if (!S.elVoice || S.elVoice === 'JBFqnCBsd6RMkjVDRZzb') S.elVoice = DEF.elVoice;
+  if (!S.elModel || /multilingual|flash|turbo_v2/.test(S.elModel)) S.elModel = DEF.elModel;
+  S.v20 = true; try { localStorage.setItem('orion.settings', JSON.stringify(S)); } catch (e) {} }
+var EL_MODELS = ['eleven_v4', 'eleven_v3'];
+S.elKey = '';   // 3.0: ElevenLabs removed — Orion speaks with its own offline Uzbek voice
+function saveS() { try { localStorage.setItem('orion.settings', JSON.stringify(S)); } catch (e) {} }
+
+var VOICE_NAMES = { uz: "O'zbekcha", tr: "Turkcha (o'zbekchani yaxshi o'qiydi)", ru: 'Ruscha', en: 'Inglizcha', default: 'Telefon ovozi' };
+var voiceLang = 'default';
+function applyVoice() {
+  var langs = []; try { langs = JSON.parse(Native.ttsLangs()); } catch (e) {}
+  var want = (S.voice === 'auto' || S.voice === 'uzg') ? (langs[0] || 'default') : S.voice;
+  voiceLang = Native.setVoice(want) || 'default';
+}
+
+var $ = function (id) { return document.getElementById(id); };
+function openSettings() {
+  Native.stopListen(); Native.stopSpeak(); Orion.toIdle();
+  var langs = []; try { langs = JSON.parse(Native.ttsLangs()); } catch (e) {}
+  var sel = $('voice'); sel.innerHTML = '';
+  ['uzg'].concat(langs).forEach(function (l) {
+    var o = document.createElement('option'); o.value = l;
+    o.textContent = l === 'uzg' ? "O'zbekcha — Google tabiiy ovozi (bepul)" : l === 'uz' ? "O'zbekcha — telefon ovozi" : (VOICE_NAMES[l] || l);
+    sel.appendChild(o);
+  });
+  sel.value = S.voice; if (sel.value !== S.voice) sel.value = 'uzg';
+  $('rate').value = S.rate; $('lang').value = S.lang; $('convo').checked = S.convo; $('caps').checked = S.caps;
+  $('elkey').value = S.elKey; $('elvoice').value = S.elVoice; $('elmodel').value = S.elModel;
+  $('gkey').value = S.gKey; $('gmodel').value = S.gModel; $('gvoice').value = S.gVoice;
+  $('gapivoice').value = S.gapiVoice; $('gapistyle').value = S.gapiStyle; drawGapi();
+  if ($('gvoice').value !== S.gVoice) $('gvoice').value = 'Puck';
+  drawMemory(); drawKnow(); drawCache(); drawEar();
+  $('set').style.display = 'block';
+}
+function drawMemory() {
+  var M = Memory.data(), box = $('memlist');
+  $('memstat').textContent = (M.name ? 'Egam: ' + M.name + ' · ' : '') + M.facts.length + " ta fakt, " +
+    M.fixes.length + " ta til tuzatishi, " + M.phrases.length + " ta gap namunasi";
+  box.innerHTML = '';
+  function row(kind, i, label, sub) {
+    var d = document.createElement('div'); d.className = 'it';
+    var s = document.createElement('span'); s.textContent = label;
+    if (sub) { var t = document.createElement('i'); t.textContent = ' ' + sub; s.appendChild(t); }
+    var b = document.createElement('button'); b.textContent = '✕';
+    b.addEventListener('click', function (e) { e.stopPropagation(); Memory.removeAt(kind, i); drawMemory(); });
+    d.appendChild(s); d.appendChild(b); box.appendChild(d);
+  }
+  for (var i = M.fixes.length - 1; i >= 0; i--) row('fixes', i, M.fixes[i].from + ' → ' + M.fixes[i].to, 'tuzatish');
+  for (var j = M.facts.length - 1; j >= 0; j--) row('facts', j, M.facts[j].t);
+}
+function drawKnow() {
+  var st = Learn.stats(), box = $('knowlist'), L = Learn.list();
+  $('knowstat').textContent = st.words + " ta so'z eshitgan · " + st.items + " ta bilim (" + st.taught +
+    " tasini siz o'rgatgansiz, " + st.online + " tasi Gemini'dan)";
+  box.innerHTML = '';
+  for (var i = L.length - 1; i >= Math.max(0, L.length - 60); i--) (function (i) {
+    var it = L[i], d = document.createElement('div'); d.className = 'it';
+    var sp = document.createElement('span'); sp.textContent = (it.term || it.q) + ' — ' + it.a;
+    var b = document.createElement('button'); b.textContent = '✕';
+    b.addEventListener('click', function (e) { e.stopPropagation(); Learn.removeAt(i); drawKnow(); });
+    d.appendChild(sp); d.appendChild(b); box.appendChild(d);
+  })(i);
+}
+function drawEar() {
+  var st = 'none'; try { st = Native.offlineEar ? Native.offlineEar() : 'none'; } catch (e) {}
+  $('earstat').textContent = st === 'ready' ? "✅ Tayyor: internetsiz ham o'zbekcha eshitaman."
+    : st === 'preparing' ? "⏳ Birinchi ishga tushishda tayyorlanmoqda (bir marta, taxminan bir daqiqa)..." : "Bu qurilmada oflayn quloq yo'q.";
+}
+$('eltest').addEventListener('click', function (e) {
+  e.stopPropagation(); readSettings();
+  if (!S.elKey) { $('eltestres').textContent = "Avval ElevenLabs kalitini kiriting."; return; }
+  $('eltestres').textContent = "Tekshirilmoqda...";
+  Native.elTest(S.elKey, S.elVoice, S.elModel || EL_MODELS[0]);
+});
+function drawGapi() {
+  var el = $('gapistat'); if (!el) return; var st = Native.gapiState ? Native.gapiState() : 'none';
+  el.textContent = st === 'ready' ? "Oflayn oʻzbekcha ovoz tayyor." : st === 'preparing' ? "Ovoz modeli tayyorlanmoqda… (birinchi ishga tushirishda bir necha soniya)" : "Oflayn ovoz ishga tushmadi, vaqtincha telefon ovozida gapiraman.";
+}
+function drawCache() { return;
+  var c = { files: 0, bytes: 0 }; try { c = JSON.parse(Native.voiceCache ? Native.voiceCache() : '{}'); } catch (e) {}
+  var need = Prefetch.list().length;
+  $('pfstat').textContent = "Telefonda saqlangan ovozlar: " + (c.files || 0) + " ta (" + Math.round((c.bytes || 0) / 1048576 * 10) / 10 +
+    " MB). Tayyor javoblar: " + need + " ta, taxminan " + Prefetch.chars() + " kredit.";
+}
+$('knowwipe').addEventListener('click', function (e) {
+  e.stopPropagation();
+  var b = $('knowwipe');
+  if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = "Rostdanmi? Yana bosing";
+    setTimeout(function () { delete b.dataset.sure; b.textContent = 'Bilimlarni tozalash'; }, 4000); return; }
+  delete b.dataset.sure; b.textContent = 'Bilimlarni tozalash'; Learn.wipe(); drawKnow();
+});
+$('prefetch').addEventListener('click', function (e) {
+  e.stopPropagation(); readSettings();
+  if (!S.elKey) { $('pfstat').textContent = "Avval ElevenLabs kalitini kiriting."; return; }
+  var b = $('prefetch');
+  if (!b.dataset.sure) { b.dataset.sure = '1';
+    b.textContent = "Taxminan " + Prefetch.chars() + " kredit ketadi. Boshlash uchun yana bosing";
+    setTimeout(function () { delete b.dataset.sure; b.textContent = '⬇ Oflayn ovozlarni tayyorlash'; }, 6000); return; }
+  delete b.dataset.sure; b.textContent = 'Yuklanmoqda...'; b.disabled = true;
+  Prefetch.start();
+});
+$('studio-open').addEventListener('click', function (e) { e.stopPropagation(); $('set').style.display = 'none'; Studio.open(); });
+$('memwipe').addEventListener('click', function (e) {
+  e.stopPropagation();
+  var b = $('memwipe');
+  if (!b.dataset.sure) {   // two taps, so it is never wiped by accident
+    b.dataset.sure = '1'; b.textContent = "Rostdanmi? Tasdiqlash uchun yana bosing";
+    setTimeout(function () { delete b.dataset.sure; b.textContent = 'Xotirani tozalash'; }, 4000);
+    return;
+  }
+  delete b.dataset.sure; b.textContent = 'Xotirani tozalash';
+  Memory.wipe(); Orion.history = []; drawMemory();
+});
+function readSettings() {
+  S.voice = $('voice').value; S.rate = parseFloat($('rate').value); S.lang = $('lang').value;
+  S.convo = $('convo').checked; S.caps = $('caps').checked; 
+  S.elKey = $('elkey').value.trim(); S.elVoice = $('elvoice').value.trim() || DEF.elVoice;
+  S.elModel = $('elmodel').value.trim() || DEF.elModel;
+  S.gKey = $('gkey').value.trim(); S.gModel = $('gmodel').value.trim(); S.gVoice = $('gvoice').value;
+  S.gapiVoice = $('gapivoice').value; S.gapiStyle = $('gapistyle').value; S.elKey = '';
+  Orion.gOffUntil = 0;
+  // a key pasted into the wrong box is recognised by its beginning and moved to the right one
+  if (/^AIza/.test(S.elKey) && !S.gKey) { S.gKey = S.elKey; S.elKey = ''; }
+  if (/^sk_/.test(S.gKey) && !S.elKey) { S.elKey = S.gKey; S.gKey = ''; }
+  Orion.elOff = false; Orion.elLang = 'uz'; Orion.elModel = ''; Gemini.reset();
+  saveS(); applyVoice(); showCaps(); drawTop();
+}
+$('save').addEventListener('click', function (e) {
+  e.stopPropagation(); readSettings(); $('set').style.display = 'none';
+  if (!S.gKey)
+    return Orion.say({ text: "Saqlandi. Har qanday savolga toʻliq javob berishim uchun Gemini kalitini kiriting. Hozircha oʻzim bilganlarim bilan javob beraman.", emotion: 'thinking' });
+  if (S.gKey && !/^AIza/.test(S.gKey))
+    return Orion.say({ text: "Saqlandi. Lekin Gemini kaliti odatda AIza bilan boshlanadi, kiritganingizni tekshirib ko'ring.", emotion: 'confused' });
+  Orion.say({ text: "Saqlandi!", emotion: 'happy' });
+});
+$('test').addEventListener('click', function (e) {
+  e.stopPropagation(); readSettings();
+  Orion.say({ text: "Salom! Men Orionman. Ovozim sizga yoqdimi?", emotion: 'happy' });
+});
+function showCaps() { $('cap').style.opacity = S.caps ? 1 : 0; }
+
+// ---------------------------------------------------------------- behaviour
+var GAPI_EMO = { happy: 'joking', laugh: 'joking', sad: 'upset', angry: 'angry', surprised: 'curious', love: 'friendly', sleepy: 'tired', thinking: 'curious', confused: 'confused', neutral: 'friendly' };
+var VOICE = { neutral: [1, 1], happy: [1.15, 1.06], laugh: [1.25, 1.1], sad: [.82, .86], angry: [.9, 1.12],
+  surprised: [1.3, 1.05], love: [1.12, .94], sleepy: [.8, .78], thinking: [.98, .95], confused: [1.05, .95] };
+// how each feeling is acted out by ElevenLabs (audio tags)
+var EL_TAGS = { neutral: '', happy: '[excited]', laugh: '[laughs]', sad: '[sad]', angry: '[angry]',
+  surprised: '[surprised]', love: '[warmly]', sleepy: '[sleepy]', thinking: '[thoughtfully]', confused: '[confused]' };
+// exactly what is sent to ElevenLabs for a reply, so a prepared clip is found again
+function elText(r) {
+  var tag = EL_TAGS[r.emotion] ? EL_TAGS[r.emotion] + ' ' : '';
+  return tag + Brain.speechText(r, 'uz');
+}
+var Prefetch = {
+  list: function () {
+    var seen = {}, out = [];
+    function add(r) { var t = elText({ text: Memory.applyFixes(r.text), emotion: r.emotion }); if (!seen[t]) { seen[t] = 1; out.push(t); } }
+    // the built-in brain's fixed answers first (greetings are said most often): every variant, no time, date or sums
+    ['salom', 'qalaysan', 'seni kim yaratgan', 'isming nima', 'necha yoshdasan', 'nima qila olasan', 'latifa ayt', 'xafaman',
+      'rahmat', 'seni yaxshi koraman', 'ahmoq', 'jahling chiqsin', 'yigla', 'hayron bol', 'kul', 'uyqung keldimi', 'sevgi',
+      'ob havo', 'jim bol', 'xayr'].forEach(function (p) {
+      for (var i = 0; i < 30; i++) { var r = Brain.respond(p, {}); if (r && !r.speech) add(r); }
+    });
+    Replies.all().forEach(add);
+    return out;
+  },
+  chars: function () { return this.list().join('').length; },
+  start: function () {
+    var m = EL_MODELS.indexOf(S.elModel) >= 0 ? S.elModel : EL_MODELS[0];
+    Native.elPrefetch(S.elKey, S.elVoice, m, 'uz', JSON.stringify(this.list()));
+  }
+};
+// ---------------------------------------------------------------- characters
+var PERSONA = {
+  mehribon: { name: 'Mehribon', icon: '💙', desc: "Iliq, g'amxo'r va hazilkash",
+    prompt: "Xarakteringiz: mehribon, g'amxo'r va hazilkash. Egangni hurmat qilasan va unga iliq gapirasan.",
+    tts: 'warm and kind', hello: "Yana o'sha mehribon Orionman!", emo: 'love' },
+  klassik: { name: 'Klassik', icon: '✨', desc: "Xotirjam, aniq va foydali",
+    prompt: "Xarakteringiz: xotirjam, aniq va foydali yordamchi. Ortiqcha hazilsiz, to'g'ridan-to'g'ri javob berasan.",
+    tts: 'calm and clear', hello: "Klassik rejim. Savolingizni bering.", emo: 'neutral' },
+  jahldor: { name: 'Jahldor', icon: '🔥', desc: "Asabiy, qo'pol, so'kinadi", adult: true,
+    prompt: "Xarakteringiz: jahldor, asabiy, hamma narsadan norozi robot. Ko'cha tilida, qo'pol gapirasan, " +
+      "yengil so'kinish va kesatiqlar ishlatasan, egangni ham ustidan kulib, achchiq gapirasan. Lekin baribir savolga " +
+      "to'g'ri va foydali javob berasan. Millati, dini, jinsi yoki tashqi ko'rinishi uchun hech kimni haqorat qilmaysan. " +
+      "Ko'pincha [angry] tegini ishlat.",
+    tts: 'grumpy, irritated and annoyed', hello: "Xo'sh, yana nima kerak? Gapir tezroq!", emo: 'angry' },
+  kinoyali: { name: 'Kinoyali', icon: '🎭', desc: "Sarkastik, har gapida kesatiq",
+    prompt: "Xarakteringiz: kinoyali va sarkastik. Har javobda nozik kesatiq va qochiriq bor, quruq hazil qilasan, " +
+      "lekin baribir yordam berasan va savolga to'g'ri javob berasan.",
+    tts: 'dry and sarcastic', hello: "Voy, qanday sharaf. Kinoya rejimi yoqildi.", emo: 'thinking' }
+};
+function persona() { return PERSONA[S.persona] || PERSONA.mehribon; }
+function systemText() { return "Sen Orion — EMO robotiga o'xshagan, his-tuyg'ulari bor kichkina robot-yordamchisan. " +
+  persona().prompt + " Har qanday savolga javob berishga harakat qil, hech qachon \"bilmayman\" yoki \"tushunmadim\" dema. " +
+  "Agar egang aytgan so'z, ism yoki narsani rostdan bilmasang (masalan, mahalliy yoki shaxsiy narsa), bilmayman o'rniga qiziqib so'ra: " +
+  "\"X nima degani? Menga tushuntirib bering\". Javoblaring qiziqarli, jonli va har safar har xil bo'lsin. " +
+  "Mukammal va toʻliq javob ber: oddiy savolga 3–6 gap, murakkab savolga, tushuntirishga, tarixga, hikoya, ertak yoki hadisga esa batafsil, kerak boʻlsa bir necha paragraf. " +
+  "Hadis yoki oyat keltirsang, faqat ishonchli manbadagisini ayt va manbasini (masalan, Imom Buxoriy, Imom Muslim) qoʻsh; bilmasang toʻqib chiqarma. " +
+  "Hikoya yoki ertak soʻralsa — boshlanishi, voqealari va yakuni bor toʻliq hikoya aytib ber. Quvnoq va hazilkash bo'l: " +
+  "o'rni kelsa kichik hazil, kulgili o'xshatish yoki iliq so'z qo'sh, suhbatdoshing jilmayib, kayfiyati ko'tarilsin. " + SYSTEM + Learn.prompt(); }
+var SYSTEM = "Foydalanuvching seni yaratgan. Faqat o'zbek tilida, lotin alifbosida, sof va tabiiy o'zbekcha javob ber. " +
+  "Javoblaring ovoz bilan o'qiladi: ro'yxat belgilari, yulduzcha, emoji va markdown ishlatma — oddiy, ravon gaplar bilan yoz; raqamlarni odatdagidek yozsang bo'ladi. " +
+  "Har bir javobni bitta emotsiya tegi bilan boshla: [happy], [laugh], [sad], [angry], [surprised], [love], [thinking], [sleepy] yoki [neutral].";
+
+// ---------------------------------------------------------------- Gemini: answers for everything the offline brain doesn't know
+var Gemini = {
+  base: 'https://generativelanguage.googleapis.com/v1beta/',
+  seq: 0, waiting: {}, models: null,
+  reset: function () { this.models = null; },
+  call: function (method, path, body) {
+    var self = this;
+    return new Promise(function (done) {
+      var id = 'h' + (++self.seq);
+      self.waiting[id] = done;
+      Native.http(id, method, self.base + path,
+        JSON.stringify({ 'x-goog-api-key': S.gKey, 'content-type': 'application/json' }), body ? JSON.stringify(body) : '');
+      setTimeout(function () { if (self.waiting[id]) { delete self.waiting[id]; done({ code: 0, text: 'timeout' }); } }, 50000);
+    });
+  },
+  // Google renames models often, so ask which ones this key can use and prefer the free-friendly Flash family
+  pickModels: async function () {
+    if (S.gModel) return [S.gModel.replace(/^models\//, '')];
+    if (this.models && this.models.length) return this.models;
+    var r = await this.call('GET', 'models?pageSize=200');
+    if (r.code !== 200) return { error: r };
+    var list = [];
+    try { list = JSON.parse(r.text).models || []; } catch (e) {}
+    var names = list.filter(function (m) {
+      return (m.supportedGenerationMethods || []).indexOf('generateContent') >= 0 && /gemini/.test(m.name) && /flash/.test(m.name) &&
+        !/(image|tts|audio|live|embed|vision|exp|preview|thinking|robotics|computer|native|8b)/.test(m.name);
+    }).map(function (m) { return m.name.replace(/^models\//, ''); });
+    function score(n) {
+      var v = parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/) || [0, 0])[1]);
+      return (/latest/.test(n) ? 1000 : 0) + v * 10 + (/lite/.test(n) ? 1 : 0);
+    }
+    names.sort(function (a, b) { return score(b) - score(a); });
+    this.models = names.slice(0, 3);
+    return this.models.length ? this.models : { error: { code: 404, text: 'no flash model' } };
+  },
+  ask: async function (history) {
+    var models = await this.pickModels();
+    if (models.error) return { error: models.error };
+    var d = new Date();
+    var sys = systemText() + Memory.prompt() + "\nHozir: " + d.getDate() + '-' + ['yanvar','fevral','mart','aprel','may','iyun','iyul','avgust','sentyabr','oktyabr','noyabr','dekabr'][d.getMonth()] +
+      ' ' + d.getFullYear() + ', soat ' + d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2) + '.';
+    var contents = history.slice(-12).map(function (h) {
+      return { role: h.role === 'assistant' ? 'model' : 'user', parts: [{ text: h.content }] };
+    });
+    while (contents.length && contents[0].role !== 'user') contents.shift();
+    var body = { systemInstruction: { parts: [{ text: sys }] }, contents: contents,
+      generationConfig: { maxOutputTokens: 2048, temperature: S.persona === 'klassik' ? 0.6 : 0.95 } };
+    if (!this.noThinkCfg) body.generationConfig.thinkingConfig = { thinkingBudget: 0 };   // answer at once, no slow hidden reasoning
+    if (persona().adult) body.safetySettings = [
+      { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_ONLY_HIGH' },
+      { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_MEDIUM_AND_ABOVE' }];
+    var last = null;
+    for (var i = 0; i < models.length; i++) {
+      var r = await this.call('POST', 'models/' + models[i] + ':generateContent', body);
+      if (r.code === 200) {
+        try {
+          var j = JSON.parse(r.text), parts = ((j.candidates || [])[0] || {}).content;
+          var t = ((parts && parts.parts) || []).filter(function (p) { return !p.thought; })
+            .map(function (p) { return p.text || ''; }).join('').trim();
+          if (t) return { text: t };
+        } catch (e) {}
+        last = { code: 200, text: 'empty' };
+        continue;
+      }
+      last = r;
+      if (r.code === 400 && /thinking/i.test(r.text || '') && body.generationConfig.thinkingConfig) {
+        this.noThinkCfg = true; delete body.generationConfig.thinkingConfig; i--; continue;   // this model wants its default: ask again
+      }
+      if (r.code === 404) this.models = null;           // model was renamed: look again next time
+      if (r.code !== 429 && r.code !== 404 && r.code !== 503) break;  // only these are worth trying another model for
+    }
+    return { error: last };
+  }
+};
+
+// ---------------------------------------------------------------- Gemini voice: free natural Uzbek speech with the same key
+var GVoice = {
+  // Uzbek is confirmed for gemini-3.8-flash-tts; the others are tried if it is missing or its free limit is used up
+  PREFER: ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts', 'gemini-3.1-flash-tts-preview', 'gemini-2.5-flash-preview-tts'],
+  STYLE: { neutral: 'in a calm, friendly tone', happy: 'in a cheerful, happy tone', laugh: 'laughing, very cheerful',
+    sad: 'in a sad, soft voice', angry: 'in an angry, annoyed tone', surprised: 'sounding very surprised and amazed',
+    love: 'warmly and lovingly', sleepy: 'sleepily, slowly, yawning', thinking: 'thoughtfully, a little slower',
+    confused: 'sounding a bit confused' },
+  found: false,
+  models: function () {
+    var list = (S.gTtsModels || []).slice();
+    this.PREFER.forEach(function (m) { if (list.indexOf(m) < 0) list.push(m); });
+    return list;
+  },
+  // ask Google which TTS models this key really has, once per start, and keep the preferred order
+  discover: async function () {
+    if (this.found || !S.gKey) return;
+    this.found = true;
+    var r = await Gemini.call('GET', 'models?pageSize=200');
+    if (r.code !== 200) { this.found = false; return; }
+    var names = [];
+    try { names = (JSON.parse(r.text).models || []).map(function (m) { return m.name.replace(/^models\//, ''); })
+      .filter(function (n) { return /tts/.test(n); }); } catch (e) { return; }
+    if (!names.length) return;
+    var pref = this.PREFER;
+    function rank(n) { var i = pref.indexOf(n); return i >= 0 ? i : 50 - parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/) || [0, 0])[1]); }
+    var worked = (S.gTtsModels || [])[0];
+    names.sort(function (a, b) { return rank(a) - rank(b); });
+    if (worked && names.indexOf(worked) > 0) { names.splice(names.indexOf(worked), 1); names.unshift(worked); }
+    S.gTtsModels = names.slice(0, 5); saveS();
+  }
+};
+
+var Orion = {
+  mode: 'idle', convo: false, misses: 0, history: Memory.getHistory(), gOffUntil: 0, ctx: {}, lastReply: null, idleSince: Date.now(),
+  ttsReady: false, greeted: false, holdTimer: null,
+
+  hint: function (t) { $('hint').textContent = t || ''; },
+  you: function (t) { $('you').textContent = t ? 'Siz: ' + t : ''; },
+  me: function (t) { $('me').textContent = t || ''; },
+
+  toIdle: function () {
+    this.mode = 'idle'; this.convo = false; Face.bars('none'); this.idleSince = Date.now();
+    if (Face.get() === 'listening' || Face.get() === 'thinking') Face.set('neutral');
+    var n = this.elNote, self = this;
+    this.hint(n || '');
+    if (n) {   // keep the ElevenLabs reason on screen for a while so it can be read
+      this.elNote = '';
+      setTimeout(function () { if ($('hint').textContent === n) self.hint(''); }, 12000);
+    }
+  },
+  sleep: function () {
+    this.mode = 'sleeping'; this.convo = false; Face.bars('none'); Face.set('sleepy');
+    this.hint('');
+  },
+  wake: function () {
+    var self = this; Face.set('surprised'); this.mode = 'idle';
+    setTimeout(function () { self.say({ text: pick(["Uyg'ondim! Nima gap?", "Ha, men shu yerdaman!", "Voy, uxlab qolibman. Gapiring!"]), emotion: 'happy' }); }, 500);
+  },
+
+  listen: function () {
+    if (!Native.hasMic()) {
+      this.convo = false;
+      this.say({ text: "Telefoningizda ovozni tanish xizmati topilmadi. Google ilovasini o'rnatib, yangilang.", emotion: 'sad' });
+      return;
+    }
+    this.mode = 'listening'; this.released = false; Face.set('listening'); Face.bars('listen'); this.hint('');
+    this.you('');
+    if (this.holding && Native.listenHold) Native.listenHold(S.lang); else Native.listen(S.lang);
+  },
+  // push-to-talk: finger down starts listening, finger up sends
+  holdStart: function () {
+    if (this.mode === 'thinking') return;
+    if (this.mode === 'sleeping') { this.mode = 'idle'; Face.set('surprised'); }
+    if (this.mode === 'speaking') Native.stopSpeak();
+    this.holding = true; this.convo = false; this.misses = 0; this.listen();
+  },
+  holdEnd: function () {
+    if (!this.holding) return;
+    this.holding = false;
+    // stay in 'listening' until the recogniser hands over the text
+    if (this.mode === 'listening') { Face.set('thinking'); Face.bars('none'); this.released = true;
+      if (Native.finishListen) Native.finishListen(); else Native.stopListen(); }
+  },
+  end: function () {
+    this.holding = false; this.convo = false; this.ctx.pending = null;
+    try { Native.stopListen(); } catch (e) {} try { Native.stopSpeak(); } catch (e) {}
+    this.you(''); this.me(''); this.toIdle(); Face.set('sleepy');
+    this.hint("Suhbat tugadi.");
+    var self = this; setTimeout(function () { if (self.mode === 'idle') { Face.set('neutral'); self.hint(''); } }, 2500);
+  },
+  setPersona: function (id) {
+    S.persona = id; saveS(); drawTop(); $('pmenu').style.display = 'none';
+    try { Native.stopListen(); Native.stopSpeak(); } catch (e) {}
+    this.convo = false; this.mode = 'idle';
+    this.say({ text: persona().hello, emotion: persona().emo, keepWords: true });
+  },
+
+  // ---- callbacks from the phone
+  onTtsReady: function (lang) { this.ttsReady = true; applyVoice(); this.greet(); },
+  onPermission: function (ok) {
+    if (!ok) this.say({ text: "Sizni eshitishim uchun mikrofonga ruxsat bering.", emotion: 'sad' });
+  },
+  onListenStart: function () {},
+  onLevel: function (db) { Face.level(Math.max(0, Math.min(1, (db + 2) / 12))); },
+  onPartial: function (t) { this.you(t); },
+  onListenEnd: function () { Face.bars('none'); },
+  onListenError: function (code) {
+    if (this.mode !== 'listening') return;
+    Face.bars('none');
+    if (code === 6 || code === 7) {
+      this.misses++;
+      if (this.convo && this.misses < 2) { var s = this; setTimeout(function () { s.listen(); }, 250); return; }
+      this.toIdle(); Face.set('confused'); setTimeout(function () { if (Orion.mode === 'idle') Face.set('neutral'); }, 1800);
+      return;
+    }
+    this.convo = false;
+    if (code === 9) return this.say({ text: "Sizni eshitishim uchun mikrofonga ruxsat bering.", emotion: 'sad' });
+    if (code === 1 || code === 2 || code === 4) {
+      var ear = 'none'; try { ear = Native.offlineEar ? Native.offlineEar() : 'none'; } catch (e) {}
+      return this.say({ text: ear === 'preparing' ? "Oflayn qulog'im hali tayyorlanmoqda, bir daqiqadan keyin yana gapiring."
+        : "Ovozni tanib bo'lmadi. Yana bir bor gapirib ko'ring.", emotion: 'sad' });
+    }
+    if (code === 8) { var me = this; setTimeout(function () { me.listen(); }, 600); return; }
+    this.toIdle();
+  },
+  onHeard: function (text) {
+    if (this.mode !== 'listening') return;
+    Face.bars('none'); this.misses = 0; this.you(text);
+    if (!text) return this.onListenError(7);
+    this.mode = 'thinking'; Face.set('thinking'); this.hint('');
+    var self = this;
+    // memory commands ("eslab qol", "tuzat", "ismim ...") are handled first, even without internet
+    // the owner is explaining something Orion asked about: learn it
+    if (this.ctx.pending === 'teach') {
+      Learn.noteWords(text);
+      this.history.push({ role: 'user', content: text });
+      var tr = Learn.teachTake(text, this.ctx);
+      setTimeout(function () { self.reply(tr); }, 120); return;
+    }
+    var mc = Memory.command(text, this.ctx) || Learn.command(text, this.ctx);
+    if (mc) { setTimeout(function () { self.say(mc); }, 350); return; }
+    Memory.notePhrase(text);
+    Learn.noteWords(text);   // every new word is saved automatically
+    this.history.push({ role: 'user', content: text });
+    // 1) ready answers that work without internet
+    var r = Brain.respond(text, this.ctx) || Replies.respond(text, this.ctx);
+    if (r) { setTimeout(function () { self.reply(r); }, 120); return; }
+    // 2) something Orion has already learned (from the owner or an earlier online answer)
+    var known = Learn.find(text);
+    if (known) { var kr = Learn.recall(known); setTimeout(function () { self.reply(kr); }, 120); return; }
+    // 3) the online brain; 4) without it, Orion asks and learns instead of saying "I don't know"
+    if (!S.gKey) { var ta = Learn.teachAsk(text, this.ctx); setTimeout(function () { self.reply(ta); }, 120); return; }
+    this.lastQuestion = text;
+    var lastU = this.history.filter(function (h) { return h.role === 'user'; }).slice(-1)[0]; this.lastAsk = lastU ? lastU.content : '';
+    Gemini.ask(this.history).then(function (a) {
+      if (self.mode !== 'thinking') return;   // the user tapped away meanwhile
+      if (a.text) return self.onAnswer(a.text);
+      self.onAnswerError(a.error || { code: 0, text: '' });
+    });
+  },
+  onHttp: function (id, code, text) {
+    var done = Gemini.waiting[id];
+    if (done) { delete Gemini.waiting[id]; done({ code: code, text: text }); }
+  },
+  onAnswer: function (raw) {
+    raw = Memory.absorb(raw).text;   // learn the {{eslab: ...}} / {{tuzat: ...}} notes and hide them
+    var m = raw.match(/^\s*\[(\w+)\]\s*/), emo = 'neutral', t = raw;
+    if (m) { emo = m[1].toLowerCase(); t = raw.slice(m[0].length); }
+    t = t.replace(/\[(\w+)\]/g, '').replace(/[*#_`>]/g, '').trim();
+    emo = EMO[emo] ? emo : 'neutral';
+    var q = this.lastQuestion || '';
+    if (/tushuntirib ber|nima degani\s*\?|nima ekanini ayt|o'rgatib qo'y/i.test(t)) {
+      // the online brain does not know it either: wait for the owner's explanation and learn it
+      this.ctx.pending = 'teach'; this.ctx.term = Learn.topic(q); this.ctx.q = q;
+      return this.reply({ text: t || '...', emotion: emo, listenAgain: true });
+    }
+    if (q && t) Learn.saveOnline(q, t, emo);   // keep it: next time it works without internet
+    this.reply({ text: t || '...', emotion: emo });
+  },
+  onAnswerError: function (err) {
+    var code = err.code, msg = String(err.text || '');
+    this.history.pop(); Memory.setHistory(this.history);
+    if (/API_KEY_INVALID|API key not valid/i.test(msg) || code === 401 || code === 403)
+      return this.say({ text: "Gemini kaliti noto'g'ri. Sozlamalarda tekshirib ko'ring.", emotion: 'sad' });
+    // no internet, limit used up or any other trouble: Orion still does not say "I don't know" -
+    // it asks the owner to explain and learns it, and quietly notes why Gemini did not answer
+    if (code === 429) this.elNote = "Gemini'ning bugungi bepul limiti tugadi.";
+    else if (code === 0) this.elNote = "Internet yo'q — o'zim o'rganaman.";
+    else if (/location is not supported|FAILED_PRECONDITION/i.test(msg)) this.elNote = "Gemini bu joydan ishlamayapti.";
+    var q = this.lastQuestion || '';
+    this.history.push({ role: 'user', content: q });
+    this.reply(Learn.teachAsk(q, this.ctx));
+  },
+  reply: function (r) {
+    this.history.push({ role: 'assistant', content: '[' + r.emotion + '] ' + r.text });
+    if (this.history.length > 20) this.history = this.history.slice(-20);
+    Memory.setHistory(this.history);
+    if (r.action === 'sleep') this.convo = false;
+    this.say(r);
+  },
+
+  elOff: false, elLang: 'uz',
+  say: function (r, retry) {
+    if (!retry && !r.keepWords) {
+      // every answer passes through the owner's corrections before it is shown and spoken
+      r = { text: Memory.applyFixes(r.text), speech: r.speech ? Memory.applyFixes(r.speech) : undefined,
+        emotion: r.emotion, action: r.action, listenAgain: r.listenAgain };
+    }
+    if (!retry) this.elRetried = false;
+    this.lastReply = r; this.mode = 'speaking';
+    Face.set(r.emotion); this.me(r.text); this.hint('');
+    if (Native.gapiSpeak && Native.gapiState && Native.gapiState() === 'ready' && !this.gapiOff) return this.gapiSay(r);
+    this.phoneSay(r);
+  },
+  // the offline Uzbek voice: host (narrator) tone, or a lively emotional one
+  gapiSay: function (r) {
+    var text = Brain.speechText(r, 'uz'), long = text.length > 220;
+    var style = S.gapiStyle === 'mix' ? (long ? 'host' : 'live') : S.gapiStyle;
+    var role = 'narrator', manner = long || /hikoya|ertak|hadis|rivoyat|qissa/i.test(this.lastAsk || '') ? 'tale' : 'book';
+    if (style === 'live' || (persona().adult && !long)) { role = 'emotional'; manner = GAPI_EMO[r.emotion] || (S.persona === 'kinoyali' ? 'sceptical' : 'friendly'); }
+    Face.bars('none');
+    Native.gapiSpeak(text, S.gapiVoice || 'm1', role, manner);
+  },
+  onGapi: function (st) { drawGapi(); },
+  onGapiFail: function (msg) { this.gapiOff = true; if (this.mode === 'speaking') this.phoneSay(this.lastReply); },
+  freeSay: function (r) {
+    if (S.voice === 'uzg' && S.gKey && Native.gSpeak && Date.now() > this.gOffUntil) {
+      Face.bars('none');
+      GVoice.discover();
+      Native.gSpeak(S.gKey, JSON.stringify(GVoice.models()), S.gVoice === 'off' ? 'Puck' : S.gVoice,
+        persona().tts + ', ' + (GVoice.STYLE[r.emotion] || GVoice.STYLE.neutral),
+        Brain.speechText(r, 'uz'));
+      return;
+    }
+    this.phoneSay(r);
+  },
+  phoneSay: function (r) {
+    var v = VOICE[r.emotion] || VOICE.neutral;
+    Face.bars('speak');
+    Native.speak(Brain.speechText(r, voiceLang), 1.15 * v[0], S.rate * v[1]);
+  },
+  onGVoiceModel: function (m) {
+    var l = (S.gTtsModels || []).filter(function (x) { return x !== m; });
+    l.unshift(m); S.gTtsModels = l.slice(0, 5); saveS();
+  },
+  onGVoiceError: function (code, msg) {
+    if (this.mode !== 'speaking') return;
+    var note = '';
+    if (code === 429) { this.gOffUntil = Date.now() + 30 * 60000; note = "Bugungi bepul ovoz limiti tugadi, birozga telefon ovozida gapiraman."; }
+    else if (code === 401 || code === 403 || /API_KEY_INVALID|API key not valid|PERMISSION_DENIED/i.test(msg)) {
+      this.gOffUntil = Date.now() + 24 * 3600000; note = "Gemini ovozi bu kalit bilan ishlamadi, telefon ovoziga o'tdim."; }
+    else if (code === 404 || code === 400) { this.gOffUntil = Date.now() + 6 * 3600000; note = "Gemini ovoz modeli topilmadi, telefon ovoziga o'tdim."; GVoice.found = false; }
+    else if (/location is not supported|FAILED_PRECONDITION/i.test(msg)) { this.gOffUntil = Date.now() + 24 * 3600000; note = "Gemini ovozi bu joydan ishlamayapti."; }
+    if (note) { this.elNote = note; this.hint(note); }
+    this.phoneSay(this.lastReply);
+  },
+  onClipError: function (msg) { if (this.mode === 'speaking') this.phoneSay(this.lastReply); },
+  // ElevenLabs puts the real reason in the body (e.g. quota_exceeded comes back as 401), so read it
+  onElevenError: function (code, msg) {
+    if (this.mode !== 'speaking') return;
+    var d = {}, raw = String(msg || '');
+    try { var j = JSON.parse(raw); d = j.detail || j.error || j; if (typeof d === 'string') d = { message: d }; } catch (e) { d = { message: raw }; }
+    var reason = String(d.message || '').slice(0, 120);
+    var all = (String(d.status || '') + ' ' + String(d.code || '') + ' ' + String(d.type || '') + ' ' + raw).toLowerCase();
+    var self = this, off = false, note = '';
+
+    if (/quota|credit|payment_required|insufficient/.test(all) || code === 402) {
+      off = true; note = "ElevenLabs kreditlari tugadi.";
+    } else if (/unusual|abuse|vpn|proxy|free tier.*disabled/.test(all)) {
+      off = true; note = "ElevenLabs bepul hisobni vaqtincha chekladi.";
+    } else if (/invalid_api_key|missing_api_key|authentication/.test(all)) {
+      off = true; note = "ElevenLabs kaliti noto'g'ri.";
+    } else if (/permission|authorization|not allowed/.test(all) || code === 403) {
+      off = true; note = "Kalitga Text to Speech ruxsati berilmagan.";
+    } else if (/voice_not_found|voice.*not.*(found|available)|library voice/.test(all) || code === 404) {
+      off = true; note = "Bu ovoz ID ishlamadi. Ovoz ID maydonini bo'shatib ko'ring.";
+    } else if (code === 429 || /rate_limit|concurrent|too many/.test(all)) {
+      if (!this.elRetried) {   // only busy for a moment: try once more
+        this.elRetried = true;
+        return setTimeout(function () { if (self.mode === 'speaking') self.say(self.lastReply, true); }, 1500);
+      }
+      note = "ElevenLabs band ekan.";
+    } else if ((code === 400 || code === 404 || code === 422) && /model/.test(all) && !/voice/.test(String(d.status || ''))) {
+      // this account or region does not have the model: try the next Uzbek-capable one
+      var cur = this.elModel || S.elModel, mi = EL_MODELS.indexOf(cur);
+      if (mi < EL_MODELS.length - 1) { this.elModel = EL_MODELS[mi + 1]; S.elModel = this.elModel; saveS();
+        return this.say(this.lastReply, true); }
+      off = true; note = "ElevenLabs modeli topilmadi.";
+    } else if (/character/.test(all)) {
+      note = "Javob ElevenLabs uchun juda uzun edi.";
+    } else if ((code === 400 || code === 422) && this.elLang) {
+      this.elLang = ''; return this.say(this.lastReply, true);   // maybe the language code: try without it
+    } else if (code === 0 || code >= 500) {
+      note = '';   // internet or server hiccup: just this sentence in the phone voice
+    } else {
+      off = true; note = "ElevenLabs xatosi (" + code + ").";
+    }
+    if (off) this.elOff = true;
+    if (note) { this.elNote = note + (off ? " Bepul ovozga o'tdim." : '') + (reason ? ' [' + reason + ']' : ''); this.hint(this.elNote); }
+    this.freeSay(this.lastReply);
+  },
+  onElTest: function (code, msg) {
+    var box = $('eltestres'); if (!box) return;
+    var m = String(msg || ''), why;
+    if (code === 200) why = "✅ Ishlayapti! Orion ovozini eshitdingizmi? (" + m + ")";
+    else if (code === 401 || /invalid_api_key|missing_api_key/.test(m)) why = "❌ Kalit noto'g'ri yoki eskirgan. ElevenLabs → Developers → API Keys bo'limidan yangi kalit oling.";
+    else if (/missing_permissions|permission/.test(m)) why = "❌ Kalitga ruxsat berilmagan. Kalit sozlamalarida \"Text to Speech\" ga Access bering (yoki cheklovsiz kalit yarating).";
+    else if (code === 402 || /quota|credit/.test(m)) why = "❌ ElevenLabs kreditlari tugagan.";
+    else if (/unusual|free tier|abuse/.test(m)) why = "❌ ElevenLabs bepul hisobni vaqtincha chekladi (VPN yoki shubhali faollik).";
+    else if (/voice_not_found|voice/.test(m)) why = "❌ Ovoz topilmadi. Ovoz ID: GihEveazmM3kBU67ciBo bo'lishi kerak.";
+    else if (code === 0 || code === -1) why = "❌ Internetga ulanib bo'lmadi.";
+    else why = "❌ Xato " + code + ".";
+    box.textContent = why + (code !== 200 && m ? "  [" + m.slice(0, 220) + "]" : '');
+  },
+  onEar: function (st) {
+    if ($('earstat')) drawEar();
+    if (st === 'preparing' && this.mode === 'idle') this.hint("Oflayn quloq tayyorlanmoqda (bir marta)...");
+    if (st === 'ready' && this.mode === 'idle') this.hint('');
+  },
+  onPrefetch: function (done, total, code, msg) {
+    var b = $('prefetch');
+    if (code) {
+      if (b) { b.disabled = false; b.textContent = '⬇ Oflayn ovozlarni tayyorlash'; }
+      var why = /quota|credit/i.test(msg || '') || code === 402 ? "kreditlar tugadi" : code === -1 ? "internet yo'q" : "xato " + code;
+      if ($('pfstat')) $('pfstat').textContent = "To'xtadi (" + why + "): " + done + " / " + total + " tayyor. Keyinroq yana bosing, tayyorlari qayta yuklanmaydi. [" + String(msg || '').slice(0, 200) + "]";
+      return;
+    }
+    if ($('pfstat')) $('pfstat').textContent = "Tayyorlanmoqda: " + done + " / " + total;
+    if (done >= total && b) { b.disabled = false; b.textContent = '⬇ Oflayn ovozlarni tayyorlash';
+      $('pfstat').textContent = "Tayyor! " + total + " ta javob endi internetsiz ham Orion ovozida aytiladi."; }
+  },
+  onSpeakStart: function () { if (window.Studio && Studio.isOpen) return; Face.bars('speak'); },
+  onSpeakEnd: function () {
+    if (window.Studio && Studio.isOpen) { Studio.onPlayEnd(); return; }
+    if (this.mode !== 'speaking') return;
+    Face.bars('none');
+    var r = this.lastReply || {}, self = this;
+    if (r.action === 'sleep') return this.sleep();
+    if (S.talk === 'ptt') { if (r.action === 'sleep') return this.sleep(); this.toIdle(); return; }
+    if (r.listenAgain) { setTimeout(function () { if (self.mode === 'speaking') self.listen(); }, 350); return; }
+    if (this.convo) { setTimeout(function () { if (self.mode === 'speaking') self.listen(); }, 350); return; }
+    this.toIdle(); Face.set(r.emotion || 'neutral');
+    clearTimeout(this.holdTimer);
+    this.holdTimer = setTimeout(function () { if (self.mode === 'idle') Face.set('neutral'); }, 3500);
+  },
+  onPause: function () { if (this.mode === 'listening' || this.mode === 'speaking') this.toIdle(); },
+  onResume: function () {},
+
+  greet: function () {
+    if (this.greeted || /[?&]shot=/.test(location.search)) return;
+    this.greeted = true;
+    var first = false; try { first = !localStorage.getItem('orion.met'); localStorage.setItem('orion.met', '1'); } catch (e) {}
+    var self = this;
+    Face.set('sleepy');
+    setTimeout(function () { Face.set('surprised'); }, 900);
+    setTimeout(function () {
+      self.say({ text: first
+        ? "Salom! Men Orionman. Gaplashish uchun yuzimga bir marta teging. Bilmagan narsamni sizdan so'rab o'rganaman!"
+        : pick(["Salom! Yana ko'rishdik!", "Assalomu alaykum! Sizni sog'indim!", "Salom! Bugun nima qilamiz?"]),
+        emotion: first ? 'happy' : 'love' });
+    }, 1600);
+  },
+
+  tap: function () {
+    if (this.mode === 'sleeping') return this.wake();
+    if (this.mode === 'thinking') return;
+    if (this.mode === 'speaking') { Native.stopSpeak(); this.convo = S.convo; this.misses = 0; return this.listen(); }
+    if (this.mode === 'listening') { Native.stopListen(); return this.toIdle(); }
+    this.convo = S.convo; this.misses = 0; this.listen();
+  }
+};
+function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+
+// ---------------------------------------------------------------- controls
+function drawTop() {
+  var P = persona();
+  $('pname').textContent = P.name;
+  var box = $('plist'); box.innerHTML = '';
+  Object.keys(PERSONA).forEach(function (id) {
+    var p = PERSONA[id], b = document.createElement('button');
+    b.className = 'p' + (id === S.persona ? ' on' : '');
+    b.innerHTML = '<span class="ic"></span><span class="tx"><span class="n"></span><span class="d"></span></span>' + (p.adult ? '<span class="b18">18+</span>' : '');
+    b.querySelector('.ic').textContent = p.icon; b.querySelector('.n').textContent = p.name; b.querySelector('.d').textContent = p.desc;
+    b.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (p.adult && !S.adult) { $('age').style.display = 'block'; $('age').dataset.want = id; return; }
+      Orion.setPersona(id);
+    });
+    box.appendChild(b);
+  });
+  $('tfree').className = S.talk === 'ptt' ? '' : 'on';
+  $('tptt').className = S.talk === 'ptt' ? 'on' : '';
+  $('bcaps').className = S.caps ? '' : 'off';
+}
+function drawStatus() {
+  var m = Orion.mode, st;
+  if (m === 'listening') st = Orion.released ? "Tushunyapman..." : "Tinglayapman...";
+  else if (m === 'thinking') st = "O'ylayapman...";
+  else if (m === 'speaking') st = "Gapiryapman...";
+  else if (m === 'sleeping') st = "Uxlayapman... 💤";
+  else st = '<span class="mic">🎙</span> Sizning navbatingiz';
+  if ($('status').innerHTML !== st) $('status').innerHTML = st;
+  var how = S.talk === 'ptt'
+    ? (m === 'listening' && !Orion.released ? "Gapirib bo'lgach, barmog'ingizni qo'yib yuboring" : "Gapirish uchun yuzni bosib turing")
+    : (m === 'listening' ? "To'xtatish uchun teging" : m === 'speaking' ? "Gapini bo'lish uchun teging" : "Gapirish uchun yuzga bir marta teging");
+  if ($('how').textContent !== how) $('how').textContent = how;
+}
+setInterval(drawStatus, 150);
+
+$('gear').addEventListener('click', function (e) { e.stopPropagation(); $('pmenu').style.display = 'none'; openSettings(); });
+$('pbtn').addEventListener('click', function (e) {
+  e.stopPropagation(); $('age').style.display = 'none';
+  $('pmenu').style.display = $('pmenu').style.display === 'block' ? 'none' : 'block';
+});
+$('age-yes').addEventListener('click', function (e) {
+  e.stopPropagation(); S.adult = true; saveS(); $('age').style.display = 'none'; Orion.setPersona($('age').dataset.want || 'jahldor');
+});
+$('age-no').addEventListener('click', function (e) { e.stopPropagation(); $('age').style.display = 'none'; });
+$('tfree').addEventListener('click', function (e) { e.stopPropagation(); S.talk = 'free'; saveS(); drawTop(); });
+$('tptt').addEventListener('click', function (e) {
+  e.stopPropagation(); S.talk = 'ptt'; saveS(); drawTop();
+  if (Orion.mode === 'listening') { Native.stopListen(); Orion.toIdle(); }
+  Orion.convo = false;
+});
+$('bcaps').addEventListener('click', function (e) { e.stopPropagation(); S.caps = !S.caps; saveS(); showCaps(); drawTop(); });
+$('bend').addEventListener('click', function (e) { e.stopPropagation(); Orion.end(); });
+document.addEventListener('click', function () { $('pmenu').style.display = 'none'; });
+$('pmenu').addEventListener('click', function (e) { e.stopPropagation(); });
+
+// the face: tap to talk, or hold to talk in push-to-talk mode
+(function () {
+  var st = $('stage'), down = false;
+  st.addEventListener('pointerdown', function (e) {
+    if ($('pmenu').style.display === 'block') { $('pmenu').style.display = 'none'; return; }
+    if (S.talk !== 'ptt') return;
+    down = true; try { st.setPointerCapture(e.pointerId); } catch (x) {}
+    Orion.released = false; Orion.holdStart();
+  });
+  function up() { if (!down) return; down = false; Orion.holdEnd(); }
+  st.addEventListener('pointerup', up);
+  st.addEventListener('pointercancel', up);
+  st.addEventListener('click', function (e) {
+    e.stopPropagation();
+    if (S.talk === 'ptt') return;
+    Orion.tap();
+  });
+})();
+
+// fall asleep after two quiet minutes
+setInterval(function () {
+  if (Orion.mode === 'idle' && Date.now() - Orion.idleSince > 120000) Orion.sleep();
+}, 5000);
+
+showCaps(); drawTop(); drawStatus();
+// debug / preview: index.html?shot=1&emo=happy&bars=speak&me=...
+(function () {
+  var q = new URLSearchParams(location.search);
+  if (q.get('emo')) Face.set(q.get('emo'));
+  if (q.get('mode')) Orion.mode = q.get('mode');
+  if (q.get('bars')) { Face.bars(q.get('bars')); if (q.get('bars') === 'listen') setInterval(function () { Face.level(.7); }, 80); }
+  if (q.get('me')) Orion.me(q.get('me'));
+  if (q.get('you')) Orion.you(q.get('you'));
+})();
+if (!window.Android) setTimeout(function () { Orion.onTtsReady('default'); }, 300);
+else (function () {
+  // the phone's voice may finish starting before or after this page loads: check until ready
+  var started = Date.now(), poll = setInterval(function () {
+    var st = ''; try { st = Native.ttsState(); } catch (e) {}
+    if (st || Date.now() - started > 6000) { clearInterval(poll); Orion.onTtsReady(st || 'none'); }
+  }, 300);
+})();
+</script>
+</body>
+</html>

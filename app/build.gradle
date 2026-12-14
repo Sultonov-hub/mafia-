@@ -1,0 +1,20 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'uz.orion.ai'
+    compileSdk 34
+    defaultConfig {
+        applicationId "uz.orion.ai"
+        minSdk 24
+        targetSdk 34
+        versionCode 30
+        versionName "3.0"
+        ndk { abiFilters "arm64-v8a", "armeabi-v7a" }
+    }
+    buildTypes { release { minifyEnabled false } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_11; targetCompatibility JavaVersion.VERSION_11 }
+    aaptOptions { noCompress 'html', 'onnx', 'bin', 'fst', 'mdl', 'conf', 'ie', 'mat', 'int', 'txt' }
+}
+dependencies {
+    implementation 'uz.gapi:gapiring:0.2.0'
+    implementation 'com.alphacephei:vosk-android:0.3.75'
+}

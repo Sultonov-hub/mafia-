@@ -1,0 +1,42 @@
+name: Build Orion APK
+on:
+  push:
+    branches: [orion]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.7' }
+      - name: Offline Uzbek ears (Vosk model)
+        run: |
+          curl -sfL https://alphacephei.com/vosk/models/vosk-model-small-uz-0.22.zip -o m.zip
+          unzip -q m.zip
+          mkdir -p app/src/main/assets/model-uz
+          cp -r vosk-model-small-uz-0.22/* app/src/main/assets/model-uz/
+          rm -rf m.zip vosk-model-small-uz-0.22
+          du -sh app/src/main/assets/model-uz
+      - name: Build APK (unsigned)
+        run: gradle :app:assembleRelease --no-daemon
+      - name: Align + signer tool
+        run: |
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          echo "$BT"
+          $BT/zipalign -f -p 4 app/build/outputs/apk/release/app-release-unsigned.apk Orion_AI_unsigned.apk
+          cp $BT/lib/apksigner.jar apksigner.jar
+          ls -la Orion_AI_unsigned.apk apksigner.jar
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: orion-v${{ github.run_number }}
+          name: Orion AI build ${{ github.run_number }}
+          prerelease: true
+          make_latest: false
+          files: |
+            Orion_AI_unsigned.apk
+            apksigner.jar
