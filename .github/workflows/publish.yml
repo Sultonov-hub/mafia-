@@ -15,8 +15,8 @@ jobs:
           echo "$(cat parts/SHA256)  Shaxmat3D.apk" | sha256sum -c
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: shaxmat-3.0
-          name: Shaxmat 3D 3.0
+          tag_name: shaxmat-4.0
+          name: Shaxmat 3D 4.0
           prerelease: true
           make_latest: false
           files: Shaxmat3D.apk
