@@ -76,8 +76,13 @@ public class MainActivity extends Activity {
     }
     private float[] synth(Gapiring g, String s, String voice, String role, String manner) {
         String m = manner == null || manner.isEmpty() ? null : manner;
-        try { return g.speak(s, voice, role, m, 1, null, false, false); }
-        catch (Throwable t) { try { return g.speak(s, voice, role, null, 1, null, false, false); } catch (Throwable t2) { return null; } }
+        // try the asked manner, then the role's own default, then a safe one — never stay silent
+        String[] tries = { m, Gapiring_defaultManner(role), "friendly", null };
+        for (String mm : tries) {
+            try { float[] a = g.speak(s, voice, role, mm, 1, null, false, false); if (a != null && a.length > 0) return a; }
+            catch (Throwable ignored) { }
+        }
+        try { return g.speak(s, voice, "emotional", "calm", 1, null, false, false); } catch (Throwable t) { return null; }
     }
     private Clip clipFor(String text, String voice, String role, String manner) {
         String key = voice + "|" + role + "|" + manner + "|" + text;

@@ -63,7 +63,7 @@ function rate(score, oppElo) { const exp = 1 / (1 + Math.pow(10, (oppElo - P.rat
 /* ================= voice and subtitles ================= */
 // who: A Azamat (man), B Dilnoza (woman), T teacher, N news anchor
 const WHO = { A: { name: 'AZAMAT — sharhlovchi', voice: 'm1' }, B: { name: 'DILNOZA — sharhlovchi', voice: 'f1' }, T: { name: 'USTOZ', voice: 'm1' }, N: { name: 'QMG TV — DIKTOR', voice: 'f1' } };
-const MANNER = { excited: 'warm', joking: 'joking', sarcastic: 'sceptical', angry: 'angry', annoyed: 'irritated', thinking: 'curious', calm: 'calm', friendly: 'friendly', grateful: 'grateful', surprised: 'curious', happy: 'joking', curious: 'curious' };
+const MANNER = { excited: 'friendly', joking: 'joking', sarcastic: 'sceptical', angry: 'angry', annoyed: 'irritated', thinking: 'curious', calm: 'calm', friendly: 'friendly', grateful: 'grateful', surprised: 'curious', happy: 'joking', curious: 'curious' };
 const LETTER = { a: 'a', b: 'be', c: 'se', d: 'de', e: 'e', f: 'ef', g: 'je', h: 'ash' };
 function sayable(t) { return String(t).replace(/\b([a-h])([1-8])\b/g, (m, l, n) => LETTER[l] + ' ' + n); }
 let Q = [], talking = false, subTimer = null;
@@ -90,8 +90,9 @@ function nextLine() {
   // prepare the next two lines while this one is spoken, so they start without waiting
   if (canTalk()) for (const n of Q.slice(0, 2)) speech.prefetch(sayable(n.text), voiceFor(n));
   let finished = false, shown = false, guard = null;
-  const show = () => { if (shown) return; shown = true; showSub(l); guard = setTimeout(done, Math.min(45000, l.text.length * 120 + 6000)); };
-  const done = () => { if (finished) return; finished = true; clearTimeout(guard); clearTimeout(late); show(); setTimeout(() => { hideSub(); nextLine(); }, 300); };
+  const show = () => { if (shown) return; shown = true; shownAt = Date.now(); showSub(l); guard = setTimeout(done, Math.min(45000, l.text.length * 120 + 6000)); };
+  let shownAt = 0;
+  const done = () => { if (finished) return; finished = true; clearTimeout(guard); clearTimeout(late); show(); const min = Math.min(5000, 1200 + l.text.length * 35) - (Date.now() - shownAt); setTimeout(() => { hideSub(); nextLine(); }, Math.max(300, min)); };
   const late = setTimeout(show, 8000);   // if the voice never reports its start, show the text anyway
   if (canTalk()) speech.say(sayable(l.text), voiceFor(l), done, show);
   else { show(); clearTimeout(guard); clearTimeout(late); setTimeout(done, Math.max(2200, l.text.length * 60)); }
@@ -293,12 +294,21 @@ async function coachAdvise(how) {   // 'silent': just study the position; true: 
   board.clearArrows(); board.arrow(m.from, m.to, 0x2e9e4f);
   say([{ who: 'T', text: teacher.hint(words, why), emo: S.strict ? 'annoyed' : 'friendly' }], 3);
 }
+function watchIdle() {
+  const gen = G.gen, ply = G.plies; let n = 0;
+  const tick = () => {
+    if (!G || G.gen !== gen || G.plies !== ply || G.over) return;
+    if (!G.busy && quiet()) say([{ who: 'T', text: teacher.idle(n++), emo: S.strict ? 'angry' : 'friendly' }], 3);
+    if (n < 5) setTimeout(tick, 20000 + Math.random() * 8000);
+  };
+  setTimeout(tick, 28000);
+}
 async function turn() {
   if (!G || G.over) return;
   updateHud();
   const p = cur();
   if (G.mode === 'pvp' && S.rot) board.setSide(sideOf());
-  if (p.human) { if (G.mode === 'teach') coachAdvise('silent'); return; }          // wait for taps
+  if (p.human) { if (G.mode === 'teach') { coachAdvise('silent'); watchIdle(); } return; }          // wait for taps
   // the bot plays: keep the talk in step first
   G.busy = true; const gen = G.gen;
   $(sideOf() === 'w' ? '#pW .cap' : '#pB .cap').insertAdjacentHTML('beforeend', '<span class="think"> o\'ylayapti…</span>');

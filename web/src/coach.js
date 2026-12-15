@@ -147,7 +147,7 @@ export class Teacher {
       : `${draw('gInacc', ["Yomon emas, lekin aniqroq yo'l bor edi.", "Bu ham o'tadi, lekin yanada yaxshisini topsa bo'lardi.", "Kichik noaniqlik, hechqisi yo'q."])} ${better}`) };
     const big = r.grade === 'blunder';
     const open = S
-      ? (big ? draw('sBlunder', ["Sen ahmoqmisan?! Qanaqa yurish bu?!", "G'irt to'poysan-ku, bilasanmi shuni?!", "Voy, boshim! Buni senga kim o'rgatgan?!", "Ko'zing qayerda, a?! Taxtaga qara!", "Shunaqa ham yurasanmi?! Uyalmaysanmi?!", "Miyang bilan o'yla, qo'ling bilan emas!", "Yana o'sha xato! Necha marta aytaman senga?!", "Bu shaxmat emas, bu bozor-ku!", "Ey, tavba! Bunaqa yurishni hatto boshlovchi ham qilmaydi!", "Nima, uxlab o'tiribsanmi?!"])
+      ? (big ? draw('sBlunder', ["Sen ahmoqmisan?! Qanaqa yurish bu?!", "G'irt to'poysan-ku, bilasanmi shuni?!", "Voy, boshim! Buni senga kim o'rgatgan?!", "Ko'zing qayerda, a?! Taxtaga qara!", "Shunaqa ham yurasanmi?! Uyalmaysanmi?!", "Miyang bilan o'yla, qo'ling bilan emas!", "Yana o'sha xato! Necha marta aytaman senga?!", "Bu shaxmat emas, bu bozor-ku!", "Ey, tavba! Bunaqa yurishni hatto boshlovchi ham qilmaydi!", "Nima, uxlab o'tiribsanmi?!", "Kallavaram! Donangni tekinga berib yubording!", "Lapashang! Ko'zingni ochib o'yna!", "To'nka! Bunaqa yurishdan keyin shaxmatni tashlab ket!", "Dangasa miya! O'ylashga erinyapsanmi?!"])
              : draw('sMistake', ["Hoy, nima qilyapsan?!", "Yomon! Juda yomon!", "Bunaqa bo'shang yurishni ko'rmaganman!", "Shoshma deb aytdim-ku senga!", "Yo'q, bu yaramaydi!", "O'ylamay yurding, ko'rinib turibdi!"]))
       : (big ? draw('gBlunder', ["Voy, bu jiddiy xato bo'ldi. Lekin qo'rqmang, bundan o'rganamiz.", "Hechqisi yo'q, xato hammada bo'ladi. Keling, ko'rib chiqamiz.", "To'xtang, bir lahza. Bu yurish yaxshi emas, sababini tushuntiraman."])
              : draw('gMistake', ["Bu yurish unchalik yaxshi emas.", "Hmm, bu yerda yaxshiroq yo'l bor edi.", "Bir oz shoshildingiz."]));
@@ -155,6 +155,13 @@ export class Teacher {
       ? (big || true ? draw('sUndo', ["Qaytar! O'ylab yur!", "Ortga qaytar va yana o'yla!", "Qaytar dedim! Bu safar boshing bilan o'yla!", "Qayta yur. Va diqqat bilan!"]) : '')
       : draw('gUndo', ["Keling, ortga qaytamiz va qaytadan o'ylaymiz. Siz uddalaysiz!", "Qaytaramiz. Siz bundan ham yaxshi o'ynay olasiz!", "Ortga qaytaramiz. Har bir chempion shunday xatolardan o'sgan."]);
     return { emo: S ? 'angry' : 'calm', undo: big || S, text: tidy(`${open} ${hang} ${threat} ${better} ${(big || S) ? tail : draw('gMotiv', ["Davom eting, keyingi yurishda e'tiborli bo'ling.", "Siz o'rganyapsiz, bu eng muhimi."])}`) };
+  }
+  // the student thinks too long
+  idle(n) {
+    if (!this.strict) return draw('gIdle', ["Shoshmang, lekin vaqt ham muhim. Qaysi dona eng yomon turibdi? Shundan boshlang.", "O'ylayapsizmi? Juda yaxshi. Faqat taxtadagi tahdidlarni ham tekshiring.", "Qiyin pozitsiya, bilaman. Markazga va shohingiz xavfsizligiga qarang.", "Siz uddalaysiz! Bir qarorga keling, xato bo'lsa — birga tuzatamiz.", "Agar qiynalsangiz, chiroqcha tugmasini bosing, yordam beraman."]);
+    const L1 = ["Hoy! Qachongacha o'ylaysan?! Uxlab qoldingmi?!", "Nima, taxtaga qarab haykal bo'ldingmi?! Yur endi!", "Bir yurish uchun shuncha o'ylaydimi odam?! Tez bo'l!", "Ey, kallavaram! Soat ketyapti, sen esa qotib o'tiribsan!", "O'ylayapsanmi yoki tush ko'ryapsanmi?! Yur!", "Mening sabrim tugayapti! Yur dedim!"];
+    const L2 = ["Hali ham o'tiribsanmi?! Seni kutib soqolim o'sib ketdi!", "Lapashang! Raqib allaqachon choy ichib bo'ldi, sen hali yurmading!", "Dangasa! Shaxmatda vaqt ham dona, uni bekorga yo'qotyapsan!", "To'nkadek o'tirma! Biror narsa qil!", "Bu darsmi yoki uyqu soatimi?! Yur deyapman!", "G'irt to'poysan-ku! Oddiy yurishni topolmayapsan!"];
+    return draw(n < 1 ? 'sIdle1' : 'sIdle2', n < 1 ? L1 : L2);
   }
   // after the opponent's move: only when there is real danger
   oppMove(c, myColor, m) {
