@@ -1,7 +1,8 @@
 // The 3D world: a marble board in a starlit hall, the fantasy figures, picking and the battle animations.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { makeMaterials, makePiece } from './pieces.js';
+import { makePiece } from './pieces.js';
+import { setMaterials, paintBoard, paintFrame } from './styles.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
@@ -61,11 +62,11 @@ export class Board3D {
     this.scene.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
     this.camera = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
     this.view = { az: 0, el: 1.0, dist: 17, side: 'w', targetAz: 0 };
-    this.mats = makeMaterials();
+    this.mats = setMaterials(opt.set || 0); this.boardIdx = opt.board || 0;
     this.glowTex = glowTexture();
     this.tweens = []; this.fx = []; this.pieces = new Map(); this.speed = 1; this.t0 = performance.now();
     this.vnow = 0; this.timeScale = 1; this.cineMode = 'off'; this.skill = { w: 'nur', b: 'nur' }; this.camOv = null; this.camW = 0;
-    this.buildWorld(); this.buildBoard(); this.buildMarkers();
+    this.buildWorld(); this.buildBoard(this.boardIdx); this.buildRails(); this.buildMarkers();
     this.ray = new THREE.Raycaster(); this.ptr = new THREE.Vector2();
     this.bindInput(canvas);
     this.setupComposer();
@@ -107,35 +108,58 @@ export class Board3D {
     table.rotation.x = -Math.PI / 2; table.rotation.z = Math.PI / 2; table.position.y = -0.62; table.receiveShadow = true; s.add(table);
     this.flames = []; this.armillary = new THREE.Group(); this.armillary.add(new THREE.Group(), new THREE.Group());
   }
-  buildBoard() {
-    const s = this.scene, size = 2048, q = size / 8;
-    const c = document.createElement('canvas'); c.width = c.height = size; const x = c.getContext('2d');
-    for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) {
-      const light = (r + f) % 2 === 1;
-      wood(x, f * q, (7 - r) * q, q, q, light ? '#e8cf9f' : '#6e3f1f', light ? 'rgba(160,110,60,' : 'rgba(30,12,4,', (r + f) % 4 < 2);
+  buildBoard(i = 0) {
+    const s = this.scene;
+    if (this.boardMeshes) this.boardMeshes.forEach(m => { s.remove(m); m.geometry.dispose(); });
+    const P = paintBoard(i);
+    const tex = new THREE.CanvasTexture(P.canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+    const top = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.MeshStandardMaterial({ map: tex, roughness: P.rough, metalness: P.metal, envMapIntensity: 0.5 }));
+    top.rotation.x = -Math.PI / 2; top.position.y = 0.001; s.add(top); this.boardTop = top;
+    const ftex = new THREE.CanvasTexture(paintFrame(P.frame)); ftex.colorSpace = THREE.SRGBColorSpace; ftex.anisotropy = 4;
+    const royal = P.frame.kind === 'gold' || P.frame.kind === 'royal';
+    const sideM = new THREE.MeshStandardMaterial({ color: P.frame.side, roughness: 0.35, metalness: royal ? 0.3 : 0 });
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(9.0, 0.6, 9.0), [sideM, sideM, new THREE.MeshStandardMaterial({ map: ftex, roughness: 0.4 }), sideM, sideM, sideM]);
+    frame.position.y = -0.302; s.add(frame);
+    this.boardMeshes = [top, frame];
+    if (royal) {   // gold edging around the frame
+      const gold = new THREE.MeshStandardMaterial({ color: 0xe8b84f, metalness: 1, roughness: 0.22 });
+      for (const [w, d, x, z] of [[9.1, 0.08, 0, 4.52], [9.1, 0.08, 0, -4.52], [0.08, 9.1, 4.52, 0], [0.08, 9.1, -4.52, 0]]) { const e = new THREE.Mesh(new THREE.BoxGeometry(w, 0.1, d), gold); e.position.set(x, -0.02, z); s.add(e); this.boardMeshes.push(e); }
+      if (P.frame.kind === 'royal') for (const [x, z] of [[4.25, 4.25], [-4.25, 4.25], [4.25, -4.25], [-4.25, -4.25]]) { const g = new THREE.Mesh(new THREE.OctahedronGeometry(0.13), new THREE.MeshStandardMaterial({ color: 0x9a1030, metalness: 0.2, roughness: 0.05, emissive: 0x300008 })); g.position.set(x, 0.05, z); g.scale.y = 0.6; s.add(g); this.boardMeshes.push(g); }
     }
-    x.strokeStyle = 'rgba(30,15,5,0.35)'; x.lineWidth = 2;
-    for (let i = 0; i <= 8; i++) { x.beginPath(); x.moveTo(i * q, 0); x.lineTo(i * q, size); x.stroke(); x.beginPath(); x.moveTo(0, i * q); x.lineTo(size, i * q); x.stroke(); }
-    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-    const top = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, envMapIntensity: 0.35 }));
-    top.rotation.x = -Math.PI / 2; top.position.y = 0.001; top.receiveShadow = true; s.add(top); this.boardTop = top;
-    // frame: walnut with letters and numbers
-    const fc = document.createElement('canvas'); fc.width = 1024; fc.height = 1024; const fx = fc.getContext('2d');
-    wood(fx, 0, 0, 1024, 1024, '#c79a62', 'rgba(90,55,25,', true);
-    fx.fillStyle = '#2a170a'; fx.font = 'bold 34px Arial, sans-serif'; fx.textAlign = 'center'; fx.textBaseline = 'middle';
-    const m = 1024 * 0.5 / 9.0, cell = (1024 - 2 * m) / 8;
-    for (let i = 0; i < 8; i++) {
-      const L = 'ABCDEFGH'[i], N = String(8 - i);
-      fx.fillText(L, m + cell * (i + 0.5), 1024 - m / 2); fx.fillText(N, m / 2, m + cell * (i + 0.5));
-      fx.save(); fx.translate(m + cell * (i + 0.5), m / 2); fx.rotate(Math.PI); fx.fillText(L, 0, 0); fx.restore();
-      fx.save(); fx.translate(1024 - m / 2, m + cell * (i + 0.5)); fx.rotate(Math.PI); fx.fillText(N, 0, 0); fx.restore();
+  }
+  setBoardStyle(i) { this.boardIdx = i; this.buildBoard(i); }
+  setPieceSet(i, chess) { this.mats = setMaterials(i); if (chess) this.setPosition(chess); }
+  /* ---------- the polished royal side tables where captured pieces are lined up ---------- */
+  buildRails() {
+    const s = this.scene;
+    const lac = new THREE.MeshPhysicalMaterial({ color: 0x4a1410, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.1 });
+    const gold = new THREE.MeshStandardMaterial({ color: 0xe0b050, metalness: 1, roughness: 0.25 });
+    const velvet = new THREE.MeshStandardMaterial({ color: 0x2a0f2e, roughness: 1 });
+    this.rails = {};
+    for (const [side, x] of [['w', 6.25], ['b', -6.25]]) {
+      const g = new THREE.Group(); g.position.set(x, -0.42, 0); s.add(g);
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.38, 8.6), lac); g.add(slab);
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.02, 8.3), velvet); pad.position.y = 0.2; g.add(pad);
+      for (const [w, d, px, pz] of [[1.95, 0.06, 0, 4.3], [1.95, 0.06, 0, -4.3], [0.06, 8.65, 0.95, 0], [0.06, 8.65, -0.95, 0]]) { const e = new THREE.Mesh(new THREE.BoxGeometry(w, 0.06, d), gold); e.position.set(px, 0.2, pz); g.add(e); }
+      this.rails[side] = { group: g, x, items: [] };
     }
-    const ftex = new THREE.CanvasTexture(fc); ftex.colorSpace = THREE.SRGBColorSpace; ftex.anisotropy = 4;
-    const sideC = document.createElement('canvas'); sideC.width = 512; sideC.height = 64; wood(sideC.getContext('2d'), 0, 0, 512, 64, '#5a3520', 'rgba(25,10,3,', true);
-    const stex = new THREE.CanvasTexture(sideC); stex.colorSpace = THREE.SRGBColorSpace;
-    const sideM = new THREE.MeshStandardMaterial({ map: stex, roughness: 0.5 });
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(9.0, 0.6, 9.0), [sideM, sideM, new THREE.MeshStandardMaterial({ map: ftex, roughness: 0.55 }), sideM, sideM, sideM]);
-    frame.position.y = -0.302; frame.receiveShadow = true; frame.castShadow = true; s.add(frame);
+  }
+  // where the n-th captured piece of a captor stands (two rows on its table)
+  railSlot(side, n) { const r = this.rails[side], col = n % 2, row = Math.floor(n / 2); const dir = side === 'w' ? 1 : -1; return new THREE.Vector3(r.x + (col ? 0.42 : -0.42), -0.22, dir * (3.6 - row * 0.95)); }
+  putOnRail(o, captor, animate = true) {
+    const r = this.rails[captor], slot = this.railSlot(captor, r.items.length); r.items.push(o);
+    if (!o.parent) this.scene.add(o);
+    const p0 = o.position.clone(), s0 = o.scale.x, s1 = 0.78;
+    if (!animate) { o.position.copy(slot); o.scale.setScalar(s1); return; }
+    this.tw(0.7, k => { const e = ease(k); o.position.x = lerp(p0.x, slot.x, e); o.position.z = lerp(p0.z, slot.z, e); o.position.y = lerp(p0.y, slot.y, e) + Math.sin(k * Math.PI) * 1.2; o.scale.setScalar(lerp(s0, s1, e)); }).then(() => this.sfx.play('place'));
+  }
+  clearRails() { for (const k in this.rails) { this.rails[k].items.forEach(o => this.scene.remove(o)); this.rails[k].items = []; } }
+  // rebuild the side tables from the material missing on the board (after undo or a new game)
+  syncRails(chess) {
+    this.clearRails();
+    const start = { 1: 8, 2: 2, 3: 2, 4: 2, 5: 1 }, have = { w: {}, b: {} };
+    for (let s = 0; s < 128; s++) { if (s & 0x88) continue; const p = chess.b[s]; if (!p) continue; const sd = p & 8 ? 'b' : 'w'; have[sd][p & 7] = (have[sd][p & 7] || 0) + 1; }
+    for (const lost of ['w', 'b']) { const captor = lost === 'w' ? 'b' : 'w'; for (const t of [5, 4, 3, 2, 1]) { const n = Math.max(0, start[t] - (have[lost][t] || 0)); for (let k = 0; k < n; k++) { const o = makePiece(t, lost, this.mats); o.rotation.y = lost === 'w' ? Math.PI : 0; this.putOnRail(o, captor, false); } } }
   }
   buildMarkers() {
     const s = this.scene;
@@ -161,6 +185,7 @@ export class Board3D {
         const r = cv.getBoundingClientRect();
         this.ptr.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
         this.ray.setFromCamera(this.ptr, this.camera);
+        if (this.picker) { this.picker(this.ray); down = null; return; }
         const hit = this.ray.intersectObject(this.boardTop)[0];
         let sq = null;
         if (hit) { const f = Math.floor(hit.point.x + 4), rk = Math.floor(4 - hit.point.z); if (f >= 0 && f < 8 && rk >= 0 && rk < 8) sq = rk * 16 + f; }
@@ -185,6 +210,7 @@ export class Board3D {
   }
   setPosition(chess) {
     this.pieces.forEach(o => this.scene.remove(o)); this.pieces.clear();
+    if (this.rails) this.syncRails(chess);
     for (let s = 0; s < 128; s++) {
       if (s & 0x88) continue; const p = chess.b[s]; if (!p) continue;
       this.spawn(p & 7, p & 8 ? 'b' : 'w', s);
@@ -266,12 +292,8 @@ export class Board3D {
     o.position.set(x1, 0, z1); this.sfx.play('place');
   }
   // a captured piece is taken off the board by an invisible hand
-  takeOff(o) {
-    const mats = [];
-    o.traverse(m => { if (m.isMesh) { const n = m.material.clone(); n.transparent = true; m.material = n; mats.push(n); } });
-    const p = o.position.clone(), dir = p.x >= 0 ? 1 : -1;
-    this.tw(0.6, k => { o.position.y = Math.sin(Math.min(1, k * 1.4) * Math.PI / 2) * 0.7; o.position.x = p.x + dir * easeOut(k) * 0.6; mats.forEach(m => m.opacity = 1 - k * k); }).then(() => this.scene.remove(o));
-  }
+  takeOff(o) { this.putOnRail(o, o.userData.side === 'w' ? 'b' : 'w'); }
+
   async move(info) {
     const o = this.pieces.get(info.from); if (!o) return;
     this.pieces.delete(info.from); o.userData.sq = info.to;
@@ -463,7 +485,8 @@ export class Board3D {
     if (this.checkM.visible) this.checkM.material.opacity = 0.6 + Math.sin(t * 8) * 0.4;
     // camera
     const v = this.view; if (this.menuSpin) v.targetAz += rdt * 0.12; v.az += (v.targetAz - v.az) * Math.min(1, rdt * 3);
-    const cx = Math.sin(v.az) * Math.cos(v.el) * v.dist, cz = Math.cos(v.az) * Math.cos(v.el) * v.dist, cy = Math.sin(v.el) * v.dist;
+    const dist = v.dist * (this.triMode ? 1.72 : 1), el = this.triMode ? Math.max(v.el, 1.12) : v.el;
+    const cx = Math.sin(v.az) * Math.cos(el) * dist, cz = Math.cos(v.az) * Math.cos(el) * dist, cy = Math.sin(el) * dist;
     const pos = new THREE.Vector3(cx, cy, cz), look = new THREE.Vector3(Math.sin(v.az) * 0.2, -0.1, Math.cos(v.az) * 0.2);
     // cinematic camera: blend toward the fight
     if (this.camOv && this.camW > 0) { const w = ease(this.camW); pos.lerp(this.camOv.pos, w); look.lerp(this.camOv.look, w); }

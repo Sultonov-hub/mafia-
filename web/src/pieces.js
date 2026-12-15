@@ -122,6 +122,11 @@ export function makePiece(type, side, MATS) {
   }
   const sh = new THREE.Mesh(geo('shadow', () => new THREE.PlaneGeometry(0.85, 0.85)), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }));
   sh.rotation.x = -Math.PI / 2; sh.position.y = 0.004; g.add(sh); g.userData.shadow = sh;
+  if (M.royal) {   // QMG royal set: a gold band on every piece, jewels on the king and the queen
+    const band = new THREE.Mesh(geo('rband', () => new THREE.TorusGeometry(0.205, 0.018, 8, 40)), M.trim); band.rotation.x = Math.PI / 2; band.position.y = 0.145; g.userData.body.add(band);
+    if (type === 6 || type === 5) { const j = new THREE.Mesh(geo('rgem', () => new THREE.OctahedronGeometry(0.045, 0)), M.gem); j.position.y = type === 6 ? 1.22 : 1.16; j.scale.y = 1.4; g.userData.body.add(j); }
+    if (type === 6) { const c = new THREE.Mesh(geo('rcrown', () => new THREE.TorusGeometry(0.16, 0.022, 8, 36)), M.trim); c.rotation.x = Math.PI / 2; c.position.y = 1.06; g.userData.body.add(c); }
+  }
   g.scale.setScalar(1.22);   // classic tournament proportions: pieces are tall for the squares
   g.userData.type = type; g.userData.side = side;
   return g;

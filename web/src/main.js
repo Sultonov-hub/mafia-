@@ -5,8 +5,11 @@ import { Board3D } from './board3d.js';
 import { Sfx } from './sfx.js';
 import { Speech } from './speech.js';
 import { Commentary, newsReport, openingName, NAME, ACC } from './talk.js';
-import { Teacher, reasons, moveWords, hanging } from './coach.js';
+import { Teacher, reasons, moveWords, hanging, TEACHER_STYLES } from './coach.js';
 import { CHAMPIONS } from './champions.js';
+import { BOARDS, SETS, PROMO, hashCode, normCode, unlocked } from './styles.js';
+import { RANKS, rankOf, crownTasks, crownProgress } from './ranks.js';
+import { Tri, Tri3D, botMove, TOPO, COLORS as TRI_COLORS, KING as TKING } from './tri.js';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -25,11 +28,14 @@ const CHAMP = CHAMPIONS;   // the 19 world champions, from Steinitz to Javohir S
 if (!Array.isArray(P.beaten)) P.beaten = [];
 
 /* ================= engines of the show ================= */
-const sfx = new Sfx(); sfx.vol = S.sfx; sfx.musicVol = S.music;
+const sfx = new Sfx(); sfx.vol = S.sfx; sfx.musicVol = S.music; sfx.track = S.track ?? Math.floor(Math.random() * 6);
 const speech = new Speech();
 const comm = new Commentary();
-let teacher = new Teacher(!!S.strict);
-const board = new Board3D($('#cv'), { onSquare: sq => onSquare(sq), sfx, quality: S.quality });
+if (!S.tstyle) S.tstyle = S.strict === 0 ? 'mehr' : 'jahl';
+let teacher = new Teacher(S.tstyle);
+if (!Array.isArray(P.owned)) P.owned = []; if (!Array.isArray(P.usedCodes)) P.usedCodes = []; if (!P.stats) P.stats = {}; P.best = Math.max(P.best || 0, P.rating);
+if (!unlocked('board', S.board || 0, P)) S.board = 0; if (!unlocked('set', S.set || 0, P)) S.set = 0;
+const board = new Board3D($('#cv'), { onSquare: sq => onSquare(sq), sfx, quality: S.quality, board: S.board || 0, set: S.set || 0 });
 board.speed = S.speed; board.cineMode = 'off';
 
 /* ================= rating and attack effects (all free, all open) ================= */
@@ -41,7 +47,7 @@ export const SKILLS = [
   { id: 'soya', name: 'Soya', color: '#9a40ff', desc: "Dushmanni qora tuman yutib, yer ostiga tortadi." },
   { id: 'oltin', name: 'Oltin', color: '#ffd24a', desc: "Dushman oltinga aylanib, oltin zarralarga sochiladi." }
 ];
-function wallet() { $('#wRate').textContent = '🏅 Reyting ' + Math.round(P.rating); }
+function wallet() { const r = RANKS[rankOf(P)]; $('#wRate').textContent = `${r.icon} ${r.name} • ${Math.round(P.rating)}`; }
 function openShop() {
   const l = $('#shopList'); l.innerHTML = '';
   for (const k of SKILLS) {
@@ -58,7 +64,7 @@ $('#shop').addEventListener('click', e => {
   if (b.dataset.a === 'close') { $('#shop').classList.add('hide'); return; }
   if (b.dataset.eq) { S.skill = b.dataset.eq; save(); openShop(); toast(SKILLS.find(x => x.id === S.skill).name + ' zarbasi tanlandi'); return; }
 });
-function rate(score, oppElo) { const exp = 1 / (1 + Math.pow(10, (oppElo - P.rating) / 400)); const d = Math.round(24 * (score - exp)); P.rating = Math.max(100, P.rating + d); return d; }
+function rate(score, oppElo) { const exp = 1 / (1 + Math.pow(10, (oppElo - P.rating) / 400)); const d = Math.round(24 * (score - exp)); P.rating = Math.max(100, P.rating + d); P.best = Math.max(P.best || 0, P.rating); return d; }
 
 /* ================= voice and subtitles ================= */
 // who: A Azamat (man), B Dilnoza (woman), T teacher, N news anchor
@@ -138,8 +144,233 @@ function finishIntro() {
   showMenu();
 }
 
+/* ================= maqom (rank) ================= */
+function rankNews(before) {
+  const now = rankOf(P); if (now <= before) return;
+  const r = RANKS[now];
+  setTimeout(() => { toast(`${r.icon} Yangi maqom: ${r.name}!`); sfx.play('promote');
+    say(r.crown ? [{ who: 'A', text: `Tarixiy lahza! ${S.name === 'Siz' ? 'Mehmonimiz' : S.name} QMG Chempionlik tojiga sazovor bo'ldi! Bu — eng oliy maqom.`, emo: 'excited' }, { who: 'B', text: "Bu toj faqat sabr, mehnat va har bir bo'limdagi g'alabalar bilan olinadi. Chin dildan tabriklaymiz!", emo: 'grateful' }]
+      : [{ who: 'A', text: `Tabriklaymiz! Yangi maqom: ${r.name}.`, emo: 'excited' }, { who: 'B', text: "QMG Chempionlik toji sari yana bir qadam!", emo: 'friendly' }], 2); }, 1500);
+  // newly reached boards and sets
+  for (const [L, k] of [[BOARDS, 'board'], [SETS, 'set']]) L.forEach((it, i) => { if (i >= 2 && P.best >= it.need && !(P.seen || []).includes(it.id)) { (P.seen = P.seen || []).push(it.id); setTimeout(() => toast(`🔓 Ochildi: ${it.name}`), 3500); } });
+  saveP();
+}
+function openRank() {
+  const ri = rankOf(P), r = RANKS[ri], nx = RANKS[Math.min(ri + 1, RANKS.length - 1)];
+  let h = `<div class="rk-now"><span class="rk-ic">${r.icon}</span><div><b>${r.name}</b><small>Reyting ${Math.round(P.rating)} • eng yuqori ${Math.round(P.best)}</small></div></div>`;
+  if (ri < RANKS.length - 1 && !nx.crown) h += `<div class="rk-bar"><i style="width:${Math.max(3, Math.min(100, (P.rating - r.need) / (nx.need - r.need) * 100))}%"></i></div><div class="note">Keyingi maqom: ${nx.icon} ${nx.name} — reyting ${nx.need}</div>`;
+  h += `<h3>👑 QMG Chempionlik toji uchun kurash — ${Math.round(crownProgress(P) * 100)}%</h3><div class="rk-tasks">`;
+  for (const t of crownTasks(P)) h += `<div class="${t.have >= t.need ? 'ok' : ''}"><span>${t.have >= t.need ? '✓' : '•'} ${t.t}</span><b>${Math.min(t.have, t.need)}/${t.need}</b></div>`;
+  h += `</div><div class="rk-list">${RANKS.map((x, i) => `<span class="${i <= ri ? 'on' : ''}">${x.icon} ${x.name}${x.crown ? '' : ' ' + x.need}</span>`).join('')}</div>`;
+  $('#rankBody').innerHTML = h; $('#rank').classList.remove('hide');
+}
+$('#rank').addEventListener('click', e => { if (e.target.closest('[data-a=close]')) { sfx.play('click'); $('#rank').classList.add('hide'); } });
+
+/* ================= boards and piece sets ================= */
+function openLooks(then) {
+  looksThen = then || null;
+  const card = (L, kind, cur) => L.map((it, i) => { const op = unlocked(kind, i, P); return `<button class="lk${i === cur ? ' on' : ''}${op ? '' : ' lock'}" data-k="${kind}" data-i="${i}"><b>${op ? '' : '🔒 '}${it.name}</b><small>${it.desc}</small><em>${op ? (i === cur ? '✓ Tanlangan' : 'Ochiq') : `Reyting ${it.need} yoki promo kod`}</em></button>`; }).join('');
+  $('#lkBoards').innerHTML = card(BOARDS, 'board', S.board || 0);
+  $('#lkSets').innerHTML = card(SETS, 'set', S.set || 0);
+  $('#looksGo').classList.toggle('hide', !looksThen);
+  $('#looks').classList.remove('hide');
+}
+let looksThen = null;
+$('#looks').addEventListener('click', e => {
+  const c = e.target.closest('.lk');
+  if (c) {
+    const k = c.dataset.k, i = +c.dataset.i;
+    if (!unlocked(k, i, P)) { sfx.play('angry'); toast(`🔒 ${k === 'board' ? BOARDS[i].name : SETS[i].name}: reyting ${(k === 'board' ? BOARDS : SETS)[i].need} kerak yoki promo kod`); return; }
+    sfx.play('place');
+    if (k === 'board') { S.board = i; board.setBoardStyle(i); } else { S.set = i; board.setPieceSet(i, G ? G.chess : new Chess(START)); }
+    save(); openLooks(looksThen); return;
+  }
+  const b = e.target.closest('[data-a]'); if (!b) return; sfx.play('click');
+  if (b.dataset.a === 'close') $('#looks').classList.add('hide');
+  if (b.dataset.a === 'go') { $('#looks').classList.add('hide'); const f = looksThen; looksThen = null; if (f) f(); }
+  if (b.dataset.a === 'code') usePromo($('#promoIn').value);
+});
+function usePromo(raw) {
+  const code = normCode(raw); if (code.length < 6) { toast('Promo kodni kiriting'); return; }
+  const h = hashCode(code), item = PROMO[h];
+  if (!item) { sfx.play('angry'); toast("Bunday promo kod yo'q"); return; }
+  if (P.usedCodes.includes(h)) { sfx.play('angry'); toast('Bu promo kod allaqachon ishlatilgan'); return; }
+  P.usedCodes.push(h); if (!P.owned.includes(item)) P.owned.push(item); saveP();
+  const it = item === 'all' ? { name: 'Barcha taxta va donalar' } : [...BOARDS, ...SETS].find(x => x.id === item);
+  sfx.play('promote'); toast(`🎁 Ochildi: ${it.name}`); $('#promoIn').value = ''; openLooks(looksThen);
+}
+
+$('#duo').addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'); if (!b) return; sfx.play('click');
+  $('#duo').classList.add('hide');
+  if (b.dataset.a === 'table') openLooks(() => newGame({ mode: 'pvp' }));
+  if (b.dataset.a === 'bt') openBt();
+});
+/* ================= Bluetooth: two phones, offline ================= */
+const BT = { native: window.NativeBT || null, role: null, id: null, peer: null, color: 'w', linked: false };
+function btSend(o) { if (BT.native && BT.linked) try { BT.native.send(JSON.stringify(o)); } catch (e) { } }
+function btState() { if (!BT.native) return 'none'; try { return BT.native.state(); } catch (e) { return 'none'; } }
+function openBt() { $('#btSheet').classList.remove('hide'); btView('home'); }
+function btView(v, extra) {
+  const st = btState(), B = $('#btBody');
+  if (st === 'none') { B.innerHTML = `<div class="note">Bu qurilmada Bluetooth topilmadi. Bluetooth o'yini faqat Android telefonda ishlaydi.</div>`; return; }
+  if (st === 'noperm') { B.innerHTML = `<div class="note">O'yin yaqin atrofdagi telefon bilan ulanishi uchun ruxsat kerak.</div><div class="btns"><button class="btn main" data-a="perm">Ruxsat berish</button></div>`; return; }
+  if (st === 'off') { B.innerHTML = `<div class="note">Bluetooth o'chiq.</div><div class="btns"><button class="btn main" data-a="enable">Bluetoothni yoqish</button></div>`; return; }
+  if (v === 'home') B.innerHTML = `<ol class="bt-steps"><li>Ikkala telefonda Bluetoothni yoqing va ularni <b>Bluetooth sozlamalarida bir-biriga ulang</b> (juftlang).</li><li>Bir telefonda <b>O'yin yaratish</b> ni bosing — ilova o'yin ID sini beradi.</li><li>Ikkinchi telefonda <b>O'yinga qo'shilish</b> ni bosing, do'stingiz telefonini tanlang va ID ni kiriting.</li></ol>
+    <div class="duo-opts"><button class="mbtn" data-a="host"><i>📡</i><span>O'yin yaratish<small>ID beriladi</small></span></button><button class="mbtn" data-a="join"><i>🔗</i><span>O'yinga qo'shilish<small>ID ni kiritasiz</small></span></button></div>
+    <div class="btns"><button class="btn" data-a="pair">⚙️ Bluetooth sozlamalari</button></div>`;
+  if (v === 'host') B.innerHTML = `<div class="bt-id"><small>O'yin ID</small><b>${BT.id}</b></div><div class="note">Do'stingizga shu ID ni ayting. U «O'yinga qo'shilish» orqali sizning telefoningizni tanlab, ID ni kiritadi.</div>
+    <div class="row"><label>Siz qaysi rangda?</label><div class="chips" id="btCol"><button class="chip${BT.color === 'w' ? ' on' : ''}" data-v="w">Oq</button><button class="chip${BT.color === 'b' ? ' on' : ''}" data-v="b">Qora</button><button class="chip${BT.color === 'r' ? ' on' : ''}" data-v="r">Tasodifiy</button></div></div>
+    <div class="bt-wait">⏳ ${extra || "Do'stingiz kutilmoqda..."}</div>`;
+  if (v === 'join') {
+    let list = []; try { list = JSON.parse(BT.native.paired()); } catch (e) { }
+    list.sort((a, b) => (b.phone ? 1 : 0) - (a.phone ? 1 : 0));
+    B.innerHTML = `<div class="note">Do'stingiz telefonini tanlang (avval Bluetooth sozlamalarida juftlangan bo'lishi kerak):</div><div class="bt-list">${list.length ? list.map(d => `<button class="lk" data-addr="${d.addr}"><b>${d.phone ? '📱 ' : ''}${esc(d.name)}</b><small>${d.addr}</small></button>`).join('') : "<div class='note'>Juftlangan qurilma yo'q.</div>"}</div><div class="btns"><button class="btn" data-a="pair">⚙️ Bluetooth sozlamalari</button><button class="btn" data-a="back">Orqaga</button></div>`;
+  }
+  if (v === 'pickId') B.innerHTML = `<div class="note">${esc(BT.peerDev)} — do'stingiz ekranidagi o'yin ID sini kiriting:</div><div class="promo-row"><input id="btIdIn" inputmode="numeric" maxlength="4" placeholder="ID" autocomplete="off"><button class="btn main" data-a="connect">Ulanish</button></div><div class="btns"><button class="btn" data-a="back">Orqaga</button></div>`;
+  if (v === 'wait') B.innerHTML = `<div class="bt-wait">⏳ ${extra}</div><div class="btns"><button class="btn" data-a="back">Bekor qilish</button></div>`;
+  if (v === 'msg') B.innerHTML = `<div class="note">${extra}</div><div class="btns"><button class="btn" data-a="back">Orqaga</button></div>`;
+}
+const esc = t => String(t).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
+$('#btSheet').addEventListener('click', e => {
+  const c = e.target.closest('#btCol .chip'); if (c) { BT.color = c.dataset.v; $$('#btCol .chip').forEach(x => x.classList.toggle('on', x === c)); return; }
+  const d = e.target.closest('[data-addr]'); if (d) { BT.addr = d.dataset.addr; BT.peerDev = d.querySelector('b').textContent; btView('pickId'); return; }
+  const b = e.target.closest('[data-a]'); if (!b) return; sfx.play('click');
+  const a = b.dataset.a, N = BT.native;
+  if (a === 'close') { if (!BT.linked) { N && N.close(); } $('#btSheet').classList.add('hide'); }
+  if (a === 'perm') N.askPerm();
+  if (a === 'enable') N.enable();
+  if (a === 'pair') N.openSettings();
+  if (a === 'back') { N && N.close(); BT.linked = false; btView('home'); }
+  if (a === 'host') { BT.role = 'host'; BT.id = String(1000 + Math.floor(Math.random() * 9000)); N.host(); btView('host'); }
+  if (a === 'join') { BT.role = 'guest'; btView('join'); }
+  if (a === 'connect') { const id = ($('#btIdIn').value || '').trim(); if (!/^\d{4}$/.test(id)) { toast("ID 4 ta raqamdan iborat"); return; } BT.id = id; N.join(BT.addr); btView('wait', `${esc(BT.peerDev)} bilan ulanmoqda...`); }
+});
+window.__btEvt = (type, data) => {
+  if (type === 'perm' || type === 'enabled') { btView('home'); return; }
+  if (type === 'listening') return;
+  if (type === 'error') { BT.linked = false; btView('msg', esc(data)); return; }
+  if (type === 'connected') { BT.linked = true; BT.peerDev = data || BT.peerDev; if (BT.role === 'guest') btSend({ t: 'hello', id: BT.id, name: S.name, rating: Math.round(P.rating), v: 1 }); else btView('host', 'Telefon ulandi, ID tekshirilmoqda...'); return; }
+  if (type === 'closed') { const was = BT.linked; BT.linked = false; if (G && G.mode === 'bt' && !G.over) { G.over = true; toast("Bluetooth aloqasi uzildi"); say([{ who: 'A', text: "Aloqa uzildi. Partiya to'xtatildi.", emo: 'calm' }], 2); setTimeout(() => { if (G && G.mode === 'bt') showMenu(); }, 3500); } else if (was && !$('#btSheet').classList.contains('hide')) btView('msg', 'Aloqa uzildi.'); return; }
+  if (type !== 'msg') return;
+  let m; try { m = JSON.parse(data); } catch (e) { return; }
+  if (m.t === 'hello' && BT.role === 'host') {
+    if (String(m.id) !== BT.id) { btSend({ t: 'reject', why: "ID noto'g'ri" }); setTimeout(() => { BT.native.close(); BT.linked = false; BT.native.host(); btView('host', "Noto'g'ri ID kiritildi. Kutilmoqda..."); }, 400); return; }
+    const mine = BT.color === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : BT.color;
+    btSend({ t: 'welcome', name: S.name, rating: Math.round(P.rating), hostColor: mine });
+    startBt(mine, m.name, m.rating);
+  }
+  if (m.t === 'welcome' && BT.role === 'guest') startBt(m.hostColor === 'w' ? 'b' : 'w', m.name, m.rating);
+  if (m.t === 'reject') { btView('msg', `Do'stingiz rad etdi: ${esc(m.why || '')}. ID ni tekshirib, qayta urinib ko'ring.`); BT.native.close(); BT.linked = false; }
+  if (!G || G.mode !== 'bt') return;
+  if (m.t === 'move' && m.no === G.o.no) { G.pending = m; if (!G.busy) turn(); }
+  if (m.t === 'resign' && m.no === G.o.no && !G.over) { const loser = G.o.color === 'w' ? 'b' : 'w'; endGame({ result: loser === 'w' ? '0-1' : '1-0' }, 'taslim'); }
+  if (m.t === 'again' && m.no > (G.o.no || 1)) { $('#over').classList.add('hide'); toast("Do'stingiz yangi o'yin boshladi"); newGame({ ...G.o, no: m.no, color: m.color === 'w' ? 'b' : 'w' }); }
+  if (m.t === 'bye') { toast("Do'stingiz o'yindan chiqdi"); G.over = true; setTimeout(() => { if (G && G.mode === 'bt') showMenu(); }, 2500); }
+};
+function startBt(color, oppName, oppRating) {
+  $('#btSheet').classList.add('hide'); sfx.play('promote');
+  toast(`🔵 ${oppName || "Do'stingiz"} bilan ulandi!`);
+  newGame({ mode: 'bt', color, oppName: oppName || "Do'stingiz", oppRating: +oppRating || 1200, no: 1 });
+}
+
+/* ================= Birgalikda: three players on a hexagonal board ================= */
+let TG = null, triView = null;
+const TNAME = { 1: 'piyoda', 2: 'ot', 3: 'fil', 4: 'ruh', 5: 'farzin', 6: 'shoh' }, TACC = { 1: 'piyodasini', 2: 'otini', 3: 'filini', 4: 'ruhini', 5: 'farzinini', 6: 'shohini' };
+function openTri() {
+  const seats = S.triSeats || [{ name: S.name, bot: 0 }, { name: S.name2, bot: 0 }, { name: "3-o'yinchi", bot: 0 }];
+  $('#triSeats').innerHTML = seats.map((x, i) => `<div class="row tri-seat"><label><span class="tdot t${i}"></span>${TRI_COLORS[i]}</label><input type="text" maxlength="18" data-i="${i}" value="${esc(x.name)}"><div class="chips" data-i="${i}"><button class="chip${x.bot ? '' : ' on'}" data-v="0">Odam</button><button class="chip${x.bot ? ' on' : ''}" data-v="1">Bot</button></div></div>`).join('');
+  $('#triSetup').classList.remove('hide');
+}
+$('#triSetup').addEventListener('click', e => {
+  const c = e.target.closest('.chips[data-i] .chip'); if (c) { c.parentElement.querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === c)); return; }
+  const b = e.target.closest('[data-a]'); if (!b) return; sfx.play('click');
+  if (b.dataset.a === 'close') $('#triSetup').classList.add('hide');
+  if (b.dataset.a === 'looks') openLooks();
+  if (b.dataset.a === 'start') {
+    const seats = [0, 1, 2].map(i => ({ name: ($(`#triSeats input[data-i="${i}"]`).value.trim() || `${i + 1}-o'yinchi`), bot: +$(`#triSeats .chips[data-i="${i}"] .chip.on`).dataset.v }));
+    S.triSeats = seats; save(); $('#triSetup').classList.add('hide'); startTri(seats);
+  }
+});
+function startTri(seats) {
+  hush(); G = null; board.menuSpin = false; board.clearArrows(); board.highlight({});
+  $('#menu').classList.add('hide'); $('#hud').classList.add('hide'); $('#over').classList.add('hide'); $('#triHud').classList.remove('hide');
+  if (!triView) { triView = new Tri3D(board); triView.onCell = triCell; }
+  triView.red = null; triView.show(true);
+  TG = { g: new Tri(), seats: seats.map(x => ({ ...x, human: !x.bot })), sel: null, busy: false, over: false, gen: (TG ? TG.gen : 0) + 1, caps: [0, 0, 0] };
+  triView.setPosition(TG.g); triView.highlight({});
+  board.view.targetAz = 0; board.view.az = 0;
+  triHud(); sfx.startMusic('calm');
+  const n = seats.map(x => callName({ name: x.name, human: !x.bot }));
+  say([{ who: 'A', text: `Assalomu alaykum! Bugun noyob partiya: uch kishilik shaxmat. Oq donalar — ${n[0]}, qizil donalar — ${n[1]}, qora donalar — ${n[2]}.`, emo: 'excited' },
+       { who: 'B', text: "Bu yerda har bir o'yinchining ikki raqibi bor. Eng muhimi — ikki tomonni birdan kuzatish. Kim birinchi mot qo'ysa, o'sha g'olib!", emo: 'friendly' }], 2);
+  setTimeout(triTurn, 600);
+}
+function triHud() {
+  $('#triPl').innerHTML = TG.seats.map((x, i) => `<div class="tpl${TG.g.turn === i && !TG.over ? ' on' : ''}"><span class="tdot t${i}"></span><b>${esc(x.name)}</b><small>${x.bot ? 'Bot' : TRI_COLORS[i]}${TG.caps[i] ? ' • +' + TG.caps[i] : ''}</small></div>`).join('');
+}
+function triCheckCells() { const g = TG.g, out = []; for (let p = 0; p < 3; p++) if (g.inCheck(p)) out.push(g.kingOf(p)); return out; }
+function triTurn() {
+  if (!TG || TG.over) return;
+  const g = TG.g, p = g.turn, seat = TG.seats[p];
+  triHud();
+  if (S.rot && TG.seats.filter(x => x.human).length > 1 && seat.human) board.view.targetAz = p * 2 * Math.PI / 3;
+  const ms = g.moves(p);
+  if (!ms.length) {
+    if (g.inCheck(p)) { const ch = g.checkers(p); const lastP = g.last ? g.b[g.last.to] && g.b[g.last.to].p : ch[0]; triEnd(ch.includes(lastP) ? lastP : ch[0], 'mot', p); }
+    else triEnd(null, 'pat', p);
+    return;
+  }
+  if (!seat.human) { const gen = TG.gen; TG.busy = true; setTimeout(() => { if (!TG || TG.gen !== gen) return; const m = botMove(g, 1); TG.busy = false; if (m) triPlay(m); }, 900 + Math.random() * 700); }
+}
+function triCell(cell) {
+  if (!TG || TG.over || TG.busy) return;
+  const g = TG.g, p = g.turn; if (!TG.seats[p].human) return;
+  const x = g.b[cell];
+  if (TG.sel !== null) { const m = g.moves(p).find(m => m.from === TG.sel && m.to === cell); if (m) { TG.sel = null; triPlay(m); return; } }
+  if (x && x.p === p) { const ms = g.moves(p).filter(m => m.from === cell); if (ms.length) { TG.sel = cell; sfx.play('select'); triView.highlight({ sel: cell, moves: ms, last: g.last, check: triCheckCells() }); return; } }
+  TG.sel = null; triView.highlight({ last: g.last, check: triCheckCells() });
+}
+async function triPlay(m) {
+  const g = TG.g, gen = TG.gen, p = g.turn, n = callName({ name: TG.seats[p].name, human: TG.seats[p].human });
+  TG.busy = true; TG.sel = null; triView.highlight({ last: g.last });
+  const capName = m.cap ? callName({ name: TG.seats[m.capP].name, human: TG.seats[m.capP].human }) : '';
+  g.make(m); if (m.cap) TG.caps[p] += { 1: 1, 2: 3, 3: 3, 4: 5, 5: 9, 6: 0 }[m.cap];
+  await triView.animate(m, g);
+  if (!TG || TG.gen !== gen) return;
+  if (m.cap === TKING) { TG.busy = false; triEnd(p, 'shoh', m.capP); return; }
+  const checks = triCheckCells();
+  triView.highlight({ last: g.last, check: checks });
+  if (checks.length) { sfx.play('check'); if (quiet() || Math.random() < 0.6) say([{ who: 'A', text: pick([`Shoh! ${n} hujum qilyapti!`, `${n} shoh berdi!`, `Shoh! Endi qaysi tomondan himoya qilinadi?`]), emo: 'excited' }], 1); }
+  else if (m.cap && m.cap >= 3 && quiet()) say([{ who: pick(['A', 'B']), text: pick([`${n} ${capName}ning ${TACC[m.cap]} oldi!`, `Katta yo'qotish: ${capName} ${TNAME[m.cap]}dan ayrildi.`, `${n} ${TACC[m.cap]} olib qo'ydi. ${capName} endi ikki raqibga qarshi qiynaladi.`]), emo: 'excited' }], 1);
+  else if (!m.cap && Math.random() < 0.08 && quiet()) say([{ who: pick(['A', 'B']), text: pick(["Uch kishilik shaxmatda eng xavflisi — ikki raqib bir-biri bilan kurashayotganda chetda turgan o'yinchi.", "Markaz bu taxtada hammadan muhim: u yerda uch tomonning chiziqlari kesishadi.", "Qiziq, kim kim bilan ittifoq tuzyapti? Shaxmatda ham diplomatiya bor!", "Bu yerda filning yo'li markazda burilib ketadi. Shuning uchun hisob-kitob qiyinroq."]), emo: 'thinking' }], 1);
+  TG.busy = false; triHud(); triTurn();
+}
+async function triEnd(winner, why, loser) {
+  TG.over = true; triHud();
+  const gen = TG.gen, W = winner !== null ? TG.seats[winner] : null, Lz = loser !== undefined && loser !== null ? TG.seats[loser] : null;
+  const wn = W ? callName({ name: W.name, human: W.human }) : '', ln = Lz ? callName({ name: Lz.name, human: Lz.human }) : '';
+  if (W) { sfx.play('mate'); say([{ who: 'A', text: why === 'shoh' ? `${wn} ${ln}ning shohini oldi! Partiya tugadi, ${wn} g'olib!` : `Mot! ${wn} ${ln}ga mot qo'ydi va uch kishilik jangda g'olib bo'ldi!`, emo: 'excited' }, { who: 'B', text: "Ikki raqibga qarshi g'alaba — bu ikki baravar qiyin. Tabriklaymiz!", emo: 'grateful' }], 3); }
+  else say([{ who: 'A', text: `Pat! ${ln}ning yuradigan joyi qolmadi. Partiya durang.`, emo: 'calm' }], 3);
+  if (W && W.human && W.name === S.name) { const before = rankOf(P); P.stats.tri = (P.stats.tri || 0) + 1; saveP(); rankNews(before); }
+  await waitTalk(15000); if (!TG || TG.gen !== gen) return;
+  if (W && W.human) await showNews({ winner: W.name, loser: Lz ? Lz.name : '', moves: Math.ceil(TG.g.hist.length / 3), champion: false, round: 0 });
+  if (!TG || TG.gen !== gen) return;
+  $('#overT').textContent = W ? `${W.name} yutdi!` : 'Durang';
+  $('#overW').textContent = W ? (why === 'shoh' ? 'Shoh olindi' : 'Mot') + ` — ${Lz ? Lz.name : ''}` : 'Pat';
+  $('#againB').textContent = "Yana o'ynash"; $('#over').classList.remove('hide');
+}
+function leaveTri() { if (triView) triView.show(false); TG = null; $('#triHud').classList.add('hide'); }
+$('#triHud').addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'); if (!b || !TG) return; sfx.play('click');
+  if (b.dataset.a === 'exit') { leaveTri(); showMenu(); }
+  if (b.dataset.a === 'cam') board.view.targetAz += 2 * Math.PI / 3;
+  if (b.dataset.a === 'undo') { if (TG.busy || TG.over || !TG.g.hist.length) return; let k = 0; do { TG.g.unmake(); k++; } while (TG.g.hist.length && !TG.seats[TG.g.turn].human && k < 3); triView.setPosition(TG.g); triView.highlight({ last: TG.g.last }); triHud(); toast('Yurish qaytarildi'); }
+});
+
 /* ================= menu and sheets ================= */
 function showMenu() {
+  if (TG) leaveTri();
   hush(); G = null; board.clearArrows(); board.highlight({});
   $('#hud').classList.add('hide'); $('#menu').classList.remove('hide');
   board.setPosition(new Chess(START)); board.menuSpin = true;
@@ -151,7 +382,10 @@ $('#menu').addEventListener('click', e => {
   const a = b.dataset.a;
   if (a === 'bot') openSetup('bot');
   else if (a === 'teach') openSetup('teach');
-  else if (a === 'pvp') newGame({ mode: 'pvp' });
+  else if (a === 'pvp') $('#duo').classList.remove('hide');
+  else if (a === 'tri') openTri();
+  else if (a === 'looks') openLooks();
+  else if (a === 'rank') openRank();
   else if (a === 'champ') openChamp();
   else if (a === 'settings') openSettings();
   else if (a === 'shop') openShop();
@@ -171,6 +405,7 @@ $('#setup').addEventListener('click', e => {
   if (c && c.parentElement.id === 'colChips') { S.color = c.dataset.v; $$('#colChips .chip').forEach(x => x.classList.toggle('on', x === c)); save(); return; }
   const b = e.target.closest('[data-a]'); if (!b) return; sfx.play('click');
   if (b.dataset.a === 'close') $('#setup').classList.add('hide');
+  if (b.dataset.a === 'looks') openLooks();
   if (b.dataset.a === 'start') { $('#setup').classList.add('hide'); newGame({ mode: setupMode, level: S.level, color: S.color }); }
 });
 function openChamp() {
@@ -195,7 +430,7 @@ $('#champ').addEventListener('click', e => {
 function openSettings() {
   $('#sName').value = S.name; $('#sName2').value = S.name2;
   const set = (id, v) => $$(`#${id} .chip`).forEach(c => c.classList.toggle('on', c.dataset.v === String(v)));
-  set('sComm', S.comm); set('sStrict', S.strict); set('sSpeed', S.speed); set('sRot', S.rot); set('sQual', S.quality);
+  set('sComm', S.comm); set('sStrict', S.tstyle); set('sTrack', sfx.track); set('sSpeed', S.speed); set('sRot', S.rot); set('sQual', S.quality);
   $('#sMusic').value = S.music; $('#sSfx').value = S.sfx;
   const st = speech.status();
   $('#sVoice').textContent = st === 'uz' ? "✓ O'zbekcha ovoz tayyor" : st === 'preparing' || st === 'init' ? 'Ovoz tayyorlanmoqda...' : "Ovoz yo'q — faqat yozuv";
@@ -206,7 +441,7 @@ $('#settings').addEventListener('click', e => {
   if (c) {
     const id = c.parentElement.id, v = c.dataset.v;
     $$(`#${id} .chip`).forEach(x => x.classList.toggle('on', x === c));
-    if (id === 'sComm') S.comm = v; if (id === 'sStrict') { S.strict = +v; teacher = new Teacher(!!S.strict); } if (id === 'sSpeed') { S.speed = +v; board.speed = S.speed; } if (id === 'sRot') S.rot = +v; if (id === 'sQual') { S.quality = v; board.setQuality(v); }
+    if (id === 'sComm') S.comm = v; if (id === 'sStrict') { S.tstyle = v; teacher = new Teacher(v); } if (id === 'sTrack') { S.track = +v; sfx.track = +v; sfx.startMusic('calm'); } if (id === 'sSpeed') { S.speed = +v; board.speed = S.speed; } if (id === 'sRot') S.rot = +v; if (id === 'sQual') { S.quality = v; board.setQuality(v); }
     save(); return;
   }
   const b = e.target.closest('[data-a]');
@@ -219,6 +454,7 @@ $('#sSfx').addEventListener('input', e => { S.sfx = +e.target.value; sfx.setVol(
 let G = null;
 function players(o) {
   if (o.mode === 'pvp') return { w: { name: S.name, human: true }, b: { name: S.name2, human: true } };
+  if (o.mode === 'bt') { const me = { name: S.name, human: true, local: true }, op = { name: o.oppName || "Do'stingiz", human: true, remote: true }; return o.color === 'w' ? { w: me, b: op } : { w: op, b: me }; }
   const me = o.color === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : o.color;
   const L = LEVELS[o.level];
   const botName = o.opp ? o.opp.name : `Bot (${L.name})`;
@@ -233,13 +469,13 @@ function newGame(o) {
   $('#menu').classList.add('hide'); $('#over').classList.add('hide'); $('#hud').classList.remove('hide');
   hush(); board.clearArrows(); board.menuSpin = false;
   const chess = new Chess(o.fen || START);
-  G = { o, mode: o.mode, chess, pl: players(o), sel: null, busy: false, sans: [], evalW: 0.2, best: null, an: null, over: false, opening: null, plies: 0, gen: (G ? G.gen : 0) + 1 };
+  G = { o, mode: o.mode, chess, pl: players(o), oppRating: o.oppRating, sel: null, busy: false, sans: [], evalW: 0.2, best: null, an: null, over: false, opening: null, plies: 0, gen: (G ? G.gen : 0) + 1 };
   board.setPosition(chess);
   // attack effects: your chosen one (all are free); strong bots bring their own
   const botSkill = lv => lv >= 3 ? pick(['olov', 'muz', 'chaqmoq', 'soya']) : lv >= 1 ? pick(['nur', 'olov', 'muz']) : 'nur';
   for (const sd of ['w', 'b']) board.skill[sd] = G.pl[sd].human ? S.skill : botSkill(G.pl[sd].level || 0);
   if (G.mode === 'pvp') board.skill.b = S.skill === 'nur' ? 'soya' : S.skill;
-  const human = G.mode === 'pvp' ? 'w' : (G.pl.w.human ? 'w' : 'b');
+  const human = G.mode === 'bt' ? o.color : G.mode === 'pvp' ? 'w' : (G.pl.w.human ? 'w' : 'b');
   board.setSide(human, true);
   $('#pW .nm').textContent = G.pl.w.name; $('#pB .nm').textContent = G.pl.b.name;
   $('#pW .av').textContent = G.pl.w.name[0].toUpperCase(); $('#pB .av').textContent = G.pl.b.name[0].toUpperCase();
@@ -247,7 +483,7 @@ function newGame(o) {
   G.advice = null;
   $('[data-a=undo]').classList.toggle('hide', G.mode === 'champ');
   updateHud(); sfx.startMusic('calm');
-  if (G.mode === 'teach') say([{ who: 'T', text: teacher.hello(), emo: S.strict ? 'annoyed' : 'friendly' }], 3);
+  if (G.mode === 'teach') say([{ who: 'T', text: teacher.hello(), emo: teacher.emo }], 3);
   else {
     const fav = G.mode === 'pvp' ? pick([callName(G.pl.w), callName(G.pl.b)]) : callName(G.pl.w.human ? G.pl.w : G.pl.b);
     say(comm.start({ w: callName(G.pl.w), b: callName(G.pl.b), fav: fav === 'Siz' ? 'mehmonimiz' : fav }), 2);
@@ -292,13 +528,13 @@ async function coachAdvise(how) {   // 'silent': just study the position; true: 
   G.advice = { ply, from: m.from, to: m.to, words, why };
   if (how === 'silent') return;
   board.clearArrows(); board.arrow(m.from, m.to, 0x2e9e4f);
-  say([{ who: 'T', text: teacher.hint(words, why), emo: S.strict ? 'annoyed' : 'friendly' }], 3);
+  say([{ who: 'T', text: teacher.hint(words, why), emo: teacher.emo }], 3);
 }
 function watchIdle() {
   const gen = G.gen, ply = G.plies; let n = 0;
   const tick = () => {
     if (!G || G.gen !== gen || G.plies !== ply || G.over) return;
-    if (!G.busy && quiet()) say([{ who: 'T', text: teacher.idle(n++), emo: S.strict ? 'angry' : 'friendly' }], 3);
+    if (!G.busy && quiet()) say([{ who: 'T', text: teacher.idle(n++), emo: teacher.emo }], 3);
     if (n < 5) setTimeout(tick, 20000 + Math.random() * 8000);
   };
   setTimeout(tick, 28000);
@@ -308,6 +544,7 @@ async function turn() {
   updateHud();
   const p = cur();
   if (G.mode === 'pvp' && S.rot) board.setSide(sideOf());
+  if (p.remote) { const pm = G.pending; if (pm && pm.ply === G.plies) { G.pending = null; const m = G.chess.find(pm.from, pm.to, pm.promo || undefined) || G.chess.find(pm.from, pm.to); if (m) play(m); } return; }
   if (p.human) { if (G.mode === 'teach') { coachAdvise('silent'); watchIdle(); } return; }          // wait for taps
   // the bot plays: keep the talk in step first
   G.busy = true; const gen = G.gen;
@@ -325,7 +562,7 @@ async function turn() {
   if (m) await play(m);
 }
 function onSquare(sq) {
-  if (!G || G.over || G.busy || !cur().human) return;
+  if (!G || G.over || G.busy || !cur().human || cur().remote) return;
   const c = G.chess, p = c.b[sq], mine = p && (colorOf(p) === c.turn);
   if (G.sel !== null) {
     const ms = c.moves().filter(m => m.from === G.sel && m.to === sq);
@@ -351,6 +588,7 @@ function moveText(c, m) {
 }
 async function play(m) {
   const c = G.chess, gen = G.gen, side = sideOf(), mover = G.pl[side], opp = G.pl[side === 'w' ? 'b' : 'w'];
+  if (G.mode === 'bt' && mover.local) btSend({ t: 'move', from: m.from, to: m.to, promo: m.promo || 0, ply: G.plies, no: G.o.no });
   G.busy = true; G.sel = null; board.clearArrows(); updateHud();
   const before = (G.mode === 'teach' && G.an && G.an.ply === G.plies) ? G.an : await analysisNow();
   if (!G || G.gen !== gen) return;
@@ -426,17 +664,25 @@ async function endGame(st, reason) {
   const winner = winSide ? G.pl[winSide] : null, loser = winSide ? G.pl[winSide === 'w' ? 'b' : 'w'] : null;
   if (G.mode === 'teach') say([{ who: 'T', text: teacher.end(winner && winner.human), emo: winner && winner.human ? 'grateful' : 'annoyed' }], 3);
   else say(comm.end({ result: winSide ? 'win' : 'draw', reason: why, winner: winner && callName(winner), loser: loser && callName(loser) }), 3);
-  const humanWon = winner && winner.human;
+  const humanWon = winner && (G.mode === 'bt' ? winner.local : winner.human);
+  const rankBefore = rankOf(P);
   if (G.mode !== 'pvp') { if (humanWon) P.wins++; else if (winSide) P.losses++; else P.draws++; }
+  const PS = P.stats;
+  if (G.mode === 'bot' && humanWon) PS.bot = (PS.bot || 0) + 1;
+  if (G.mode === 'champ' && humanWon) PS.champ = (PS.champ || 0) + 1;
+  if (G.mode === 'teach') PS.teach = (PS.teach || 0) + 1;
+  if (G.mode === 'pvp') PS.pvp = (PS.pvp || 0) + 1;
+  if (G.mode === 'bt' && humanWon) PS.bt = (PS.bt || 0) + 1;
   let champNow = false, nextRound = false;
   if (G.mode === 'champ' && humanWon) { const c = CHAMP[G.o.round]; if (!P.beaten.includes(c.n)) P.beaten.push(c.n); if (c.crown) { P.champion = true; champNow = true; } else { P.round = G.o.round + 1; nextRound = true; } }
   // rating (no coins: everything in the game is free and open)
   let dRate = null;
-  if (G.mode !== 'pvp') {
+  if (G.mode === 'bt') dRate = rate(humanWon ? 1 : winSide ? 0 : 0.5, G.oppRating || 1200);
+  else if (G.mode !== 'pvp') {
     const lv = (G.pl.w.human ? G.pl.b : G.pl.w).level || 0;
     if (G.mode !== 'teach') dRate = rate(humanWon ? 1 : winSide ? 0 : 0.5, LEVELS[lv].elo);
   }
-  saveP();
+  saveP(); rankNews(rankBefore);
   sfx.play(winSide ? (humanWon || G.mode === 'pvp' ? 'win' : 'lose') : 'check');
   await waitTalk(15000);
   if (!G) return;
@@ -451,11 +697,13 @@ async function endGame(st, reason) {
 }
 $('#over').addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b) return; sfx.play('click');
+  if (TG) { $('#over').classList.add('hide'); if (b.dataset.a === 'again') startTri(TG.seats); else if (b.dataset.a === 'menu') { leaveTri(); showMenu(); } return; }
   if (b.dataset.a === 'menu') { $('#over').classList.add('hide'); showMenu(); }
   if (b.dataset.a === 'board') $('#over').classList.add('hide');
   if (b.dataset.a === 'again') {
     const o = G.o; $('#over').classList.add('hide');
     if (o.mode === 'champ') startChamp(Math.min(P.round, CHAMP.length - 1));
+    else if (o.mode === 'bt') { const no = (o.no || 1) + 1, color = o.color === 'w' ? 'b' : 'w'; btSend({ t: 'again', no, color }); newGame({ ...o, no, color }); }
     else newGame(o);
   }
 });
@@ -492,7 +740,7 @@ $('#side').addEventListener('click', async e => {
   if (a === 'cam') { board.view.targetAz += Math.PI / 2; }
   if (a === 'mute') { S.muted = !S.muted; save(); b.textContent = S.muted ? '🔇' : '🔊'; if (S.muted) speech.stop(); toast(S.muted ? "Ovoz o'chirildi" : 'Ovoz yoqildi'); }
   if (a === 'undo') {
-    if (G.busy || G.mode === 'champ') return;
+    if (G.busy || G.mode === 'champ' || G.mode === 'bt') return;
     const n = G.mode === 'pvp' ? 1 : (cur().human ? 2 : 1);
     if (G.plies < n) return;
     for (let i = 0; i < n; i++) { G.chess.unmake(); G.sans.pop(); G.plies--; }
@@ -504,7 +752,8 @@ $('#side').addEventListener('click', async e => {
   }
   if (a === 'resign') {
     if (G.over || G.busy) return;
-    const loserSide = G.mode === 'pvp' ? sideOf() : (G.pl.w.human ? 'w' : 'b');
+    const loserSide = G.mode === 'bt' ? G.o.color : G.mode === 'pvp' ? sideOf() : (G.pl.w.human ? 'w' : 'b');
+    if (G.mode === 'bt') btSend({ t: 'resign', no: G.o.no });
     endGame({ result: loserSide === 'w' ? '0-1' : '1-0' }, 'taslim');
   }
 });
@@ -512,7 +761,7 @@ $('#pause').addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b) return; sfx.play('click');
   $('#pause').classList.add('hide');
   if (b.dataset.a === 'settings') openSettings();
-  if (b.dataset.a === 'exit') showMenu();
+  if (b.dataset.a === 'exit') { if (G && G.mode === 'bt') { btSend({ t: 'bye' }); BT.native && BT.native.close(); } showMenu(); }
 });
 $('[data-a=mute]').textContent = S.muted ? '🔇' : '🔊';
 wallet();

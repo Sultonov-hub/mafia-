@@ -113,67 +113,101 @@ export function reasons(c, m, score, plies) {
   return R.slice(0, 2);
 }
 
-/* ---------- the coach's words ---------- */
-// strict = "sen" and hard words; gentle = "siz", kind and motivating
+/* ---------- the coach's words: four characters ---------- */
+// jahl = angry and rude ("sen"), qattiq = demanding but fair ("sen"), mehr = kind and motivating ("siz"), kinoya = ironic ("siz")
 const SEN = { 1: 'piyodang', 2: 'oting', 3: 'filing', 4: 'ruhing', 5: 'farzining', 6: 'shohing' };
+const SENACC = { 1: 'piyodangni', 2: 'otingni', 3: 'filingni', 4: 'ruhingni', 5: 'farziningni', 6: 'shohingni' };
+const W = {
+  jahl: {
+    hello: [["Xo'sh, keldingmi? Men sening ustozingman.", "Qani, o'tir. Men ustozingman, gapimga quloq sol.", "Salom. Bugun men senga shaxmat nimaligini ko'rsataman."], ["O'zing yurasan, men kuzataman. Yaxshi yursang — indamayman, xato qilsang — ayamayman!", "Men senga yurishni ko'rsatmayman. O'ylaysan, o'zing topasan. Xato qilsang, baqiraman!", "Har bir yurishingni ko'rib turaman. Bo'sh-bayov yursang, o'zingdan ko'r!"]],
+    best: ["Ana! O'ylasang bo'larkan-ku.", "Mana bu boshqa gap. Lekin maqtanma!", "To'g'ri. Shunday davom et, dangasalik qilma.", "Hmm... yaxshi. Kutmagan edim.", "Ha, mana shunday yuradi odam!", "Barakalla. Faqat burningni ko'tarma."],
+    inacc: ["Hmm, bo'lar-bo'lmas yurish.", "Yarim-yorti o'ylabsan.", "Bu nima, chala yurishmi?", "Bo'shang. Bundan yaxshisini bilasan-ku."],
+    mistake: ["Hoy, nima qilyapsan?!", "Yomon! Juda yomon!", "Bunaqa bo'shang yurishni ko'rmaganman!", "Shoshma deb aytdim-ku senga!", "Yo'q, bu yaramaydi!", "O'ylamay yurding, ko'rinib turibdi!"],
+    blunder: ["Sen ahmoqmisan?! Qanaqa yurish bu?!", "G'irt to'poysan-ku, bilasanmi shuni?!", "Voy, boshim! Buni senga kim o'rgatgan?!", "Ko'zing qayerda, a?! Taxtaga qara!", "Shunaqa ham yurasanmi?! Uyalmaysanmi?!", "Miyang bilan o'yla, qo'ling bilan emas!", "Yana o'sha xato! Necha marta aytaman senga?!", "Bu shaxmat emas, bu bozor-ku!", "Ey, tavba! Bunaqa yurishni hatto boshlovchi ham qilmaydi!", "Nima, uxlab o'tiribsanmi?!", "Kallavaram! Donangni tekinga berib yubording!", "Lapashang! Ko'zingni ochib o'yna!", "To'nka! Bunaqa yurishdan keyin shaxmatni tashlab ket!", "Dangasa miya! O'ylashga erinyapsanmi?!"],
+    undo: ["Qaytar! O'ylab yur!", "Ortga qaytar va yana o'yla!", "Qaytar dedim! Bu safar boshing bilan o'yla!", "Qayta yur. Va diqqat bilan!"],
+    idle1: ["Hoy! Qachongacha o'ylaysan?! Uxlab qoldingmi?!", "Nima, taxtaga qarab haykal bo'ldingmi?! Yur endi!", "Bir yurish uchun shuncha o'ylaydimi odam?! Tez bo'l!", "Ey, kallavaram! Soat ketyapti, sen esa qotib o'tiribsan!", "O'ylayapsanmi yoki tush ko'ryapsanmi?! Yur!", "Mening sabrim tugayapti! Yur dedim!"],
+    idle2: ["Hali ham o'tiribsanmi?! Seni kutib soqolim o'sib ketdi!", "Lapashang! Raqib allaqachon choy ichib bo'ldi, sen hali yurmading!", "Dangasa! Shaxmatda vaqt ham dona, uni bekorga yo'qotyapsan!", "To'nkadek o'tirma! Biror narsa qil!", "Bu darsmi yoki uyqu soatimi?! Yur deyapman!", "G'irt to'poysan-ku! Oddiy yurishni topolmayapsan!"],
+    hint: [["Mayli, bir marta yordam beraman.", "Hmm, o'zing topolmadingmi? Mana.", "Oxirgi marta aytaman."], ["Keyingi safar o'zing top!", "Esingda tut!", "Endi o'yla, nega shunday."]],
+    chk: ["Shoh berdi! Uxlama, himoyalan!", "Ana, shohingga hujum! Endi nima qilasan?", "Shoh! Tez, lekin o'ylab javob ber!"],
+    th: [["Qara!", "Ko'ryapsanmi?", "Hoy, ehtiyot bo'l!"], ["Ko'rmay qolsang, o'zingdan ko'r!", "Bunga javob ber!", "Endi ko'zingni och!"]],
+    win: ["Hmm... Yutding. Yomon emas. Lekin hali o'rganadigan narsa ko'p!", "Ana, yutding! Ko'rdingmi, men senga bekorga baqirmagan ekanman.", "Yutding. Bugun xursandman, lekin buni hech kimga aytma!"],
+    lose: ["Yutqazding. Yig'lama! Xatolaringdan o'rgan, ertaga yana kelasan!", "Ana ko'rdingmi? Gapimga quloq solmading. Ertaga yana dars!", "Mag'lubiyat. Lekin chempionlar ham yutqazgan. Ertaga qaytib kel!"]
+  },
+  qattiq: {
+    hello: [["Assalomu alaykum. Men ustozingman.", "Darsni boshlaymiz. Men talabchan ustozman.", "Salom. Bugungi dars — intizom va aniqlik."], ["Yurishni o'zing topasan. Har bir xatoingni tahlil qilamiz, birortasini ham kechirmayman.", "Men maqtovni yoqtirmayman, natijani yoqtiraman. O'yla va aniq yur.", "Qoidam oddiy: har yurishdan oldin raqibning tahdidini tekshir. Boshladik."]],
+    best: ["To'g'ri.", "Qabul qilinadi. Davom et.", "Yaxshi. Shu darajani tushirma.", "Aniq yurish. Shunday bo'lishi kerak.", "Bo'ladi. Endi keyingisini ham shunday top."],
+    inacc: ["Noaniq. Talabga javob bermaydi.", "Bu yurish yetarli emas.", "Yaxshiroq yo'l bor edi. Topishing kerak edi.", "Chala o'ylangan."],
+    mistake: ["Xato. Qabul qilinmaydi.", "Bu yurish noto'g'ri. Intizom qani?", "Yo'q. Bunday o'ynash mumkin emas.", "Diqqatni yo'qotding."],
+    blunder: ["To'xta! Bu qo'pol xato.", "Bu yurish bilan partiyani boy berasan. Mumkin emas!", "Jiddiy xato! Bunday narsani men ko'rmasligim kerak.", "Yo'q! Asosiy qoidani buzding: tahdidni tekshirmading."],
+    undo: ["Qaytar. Qaytadan o'yla.", "Yurishni bekor qilamiz. Bu safar to'g'risini top.", "Ortga qaytar va hisob-kitob qil."],
+    idle1: ["Vaqtni nazorat qil. Qaror qabul qil.", "Shaxmatda vaqt ham resurs. Yur.", "Uzoq o'ylash — aniq o'ylash degani emas. Qarorga kel."],
+    idle2: ["Hali ham qaror yo'qmi? Bu yomon odat.", "Turnirda bunday o'ylasang, vaqting tugaydi. Yur!", "Yetarli. Eng yaxshi deb bilgan yurishingni qil."],
+    hint: [["Bitta yordam.", "Mana maslahat."], ["Buni yodlab ol.", "Keyingi safar o'zing top."]],
+    chk: ["Shoh berildi. Uch yo'l: qochish, to'sish, olish. Tanla.", "Shoh. Shoshilma, aniq javob ber."],
+    th: [["Diqqat.", "Tahdid bor."], ["Javob ber.", "E'tiborsiz qoldirma."]],
+    win: ["G'alaba. Lekin xatolaring ham bor edi, ularni tahlil qilamiz.", "Yutding. Talabga javob berding. Ertaga yana mashq.", "Natija yaxshi. Intizomni yo'qotma."],
+    lose: ["Mag'lubiyat. Sababini bilasan: intizom yetishmadi. Ertaga yana.", "Yutqazding. Xatolarni yozib ol va takrorlama.", "Bu dars bo'ldi. Ertaga kuchliroq bo'lib qayt."]
+  },
+  mehr: {
+    hello: [["Assalomu alaykum! Men sizning ustozingizman.", "Xush kelibsiz! Bugun birga o'rganamiz.", "Salom! Darsni boshlaymiz."], ["Siz o'zingiz yurasiz, men esa yoningizdaman. Xato bo'lsa, tushuntirib beraman.", "Qo'rqmang, xato qilish — o'rganishning bir qismi. Har bir yurishni o'ylab qiling.", "Ishonaman, siz yaxshi o'ynaysiz. Men faqat kerak bo'lganda yordam beraman."]],
+    best: ["Barakalla! Ajoyib yurish!", "Zo'r! Sizdan faxrlanaman.", "Aynan shunday! Siz to'g'ri o'ylayapsiz.", "Juda yaxshi, xuddi chempionlardek!", "Ajoyib! Shu ruhda davom eting.", "Mana ko'rdingizmi, siz uddalaysiz!"],
+    inacc: ["Yomon emas, lekin aniqroq yo'l bor edi.", "Bu ham o'tadi, lekin yanada yaxshisini topsa bo'lardi.", "Kichik noaniqlik, hechqisi yo'q."],
+    mistake: ["Bu yurish unchalik yaxshi emas.", "Hmm, bu yerda yaxshiroq yo'l bor edi.", "Bir oz shoshildingiz."],
+    blunder: ["Voy, bu jiddiy xato bo'ldi. Lekin qo'rqmang, bundan o'rganamiz.", "Hechqisi yo'q, xato hammada bo'ladi. Keling, ko'rib chiqamiz.", "To'xtang, bir lahza. Bu yurish yaxshi emas, sababini tushuntiraman."],
+    undo: ["Keling, ortga qaytamiz va qaytadan o'ylaymiz. Siz uddalaysiz!", "Qaytaramiz. Siz bundan ham yaxshi o'ynay olasiz!", "Ortga qaytaramiz. Har bir chempion shunday xatolardan o'sgan."],
+    motiv: ["Davom eting, keyingi yurishda e'tiborli bo'ling.", "Siz o'rganyapsiz, bu eng muhimi."],
+    idle1: ["Shoshmang, lekin vaqt ham muhim. Qaysi dona eng yomon turibdi? Shundan boshlang.", "O'ylayapsizmi? Juda yaxshi. Faqat taxtadagi tahdidlarni ham tekshiring.", "Qiyin pozitsiya, bilaman. Markazga va shohingiz xavfsizligiga qarang."],
+    idle2: ["Siz uddalaysiz! Bir qarorga keling, xato bo'lsa — birga tuzatamiz.", "Agar qiynalsangiz, chiroqcha tugmasini bosing, yordam beraman.", "Hech qachon qo'rqmang. Eng yaxshi deb bilgan yurishingizni qiling."],
+    hint: [["Mana yordam:", "Maslahatim:", "Bir fikr:"], ["Siz buni o'zingiz ham topa olardingiz!", "Keyingi safar o'zingiz topasiz, ishonaman."]],
+    chk: ["Shohingizga shoh berildi. Xotirjam, yo'li bor.", "Shoh! Qochish, to'sish yoki olish — tanlang."],
+    th: [["Diqqat qiling:", "Bir narsaga e'tibor bering:"], ["", ""]],
+    win: ["Tabriklayman! Siz ajoyib o'ynadingiz!", "Barakalla! Bu g'alaba — mehnatingiz samarasi.", "Zo'r! Men sizdan faxrlanaman. Shu ruhda davom eting!"],
+    lose: ["Hechqisi yo'q! Har bir mag'lubiyat — yangi dars. Ertaga yana o'ynaymiz.", "Tushkunlikka tushmang. Javohir Sindarov ham yutqazgan partiyalaridan o'rganib chempion bo'lgan.", "Siz kundan kunga o'sib boryapsiz. Bu eng muhimi!"]
+  },
+  kinoya: {
+    hello: [["Assalomu alaykum, bo'lajak jahon chempioni!", "Xush kelibsiz, mening eng «iste'dodli» shogirdim!", "Salom! Bugun ham mo''jiza ko'rsatasizmi?"], ["Yurishni o'zingiz topasiz. Men esa chetda o'tirib, hayratlanaman. Yoki kulaman — ko'ramiz.", "Siz o'ynaysiz, men izoh beraman. Ba'zan juda achchiq izoh.", "Qani, Kasparov ham hasad qiladigan yurishlarni kutaman."]],
+    best: ["Voy, bugun nima bo'ldi? To'g'ri yurdingiz!", "Hm, hatto men ham yaxshiroq topolmasdim. Kalendarga yozib qo'yaman.", "Ajab! Ko'zim yolg'on gapirmayaptimi? Zo'r yurish!", "Ana, kerak bo'lsa o'ylay olar ekansiz-ku!", "Bu yurishni ramkaga solib devorga ilsa bo'ladi."],
+    inacc: ["Qiziq yurish. Faqat kimga foydali ekanini tushunmadim.", "Yomon emas... agar maqsad yutqazish bo'lsa.", "Bu yurishning ma'nosini keyinroq tushuntirarsiz, a?", "Ijodkorlik — yaxshi. Lekin shaxmatda aniqlik ham kerak."],
+    mistake: ["Voy, raqibingiz sizga rahmat aytayapti.", "Bu yurishni raqibingiz sovg'a sifatida qabul qildi.", "Ajoyib! Endi raqibingizga ish oson bo'ldi.", "Bu taktika darsligiga kiradi. «Qanday qilmaslik kerak» bo'limiga."],
+    blunder: ["Qanday sahiylik! Donangizni tekinga hadya qildingiz!", "Bravo! Bunday yurishni hatto kompyuter ham o'ylab topolmasdi. Chunki kompyuter aqlli.", "Raqibingiz hozir quvonchdan yig'layapti. Siz tufayli.", "Voy-bo'! Sizda yashirin iste'dod bor ekan: o'zingizga qarshi o'ynash.", "Bu yurish bilan raqibingiz sizni do'stlar ro'yxatiga qo'shdi."],
+    undo: ["Keling, bu «durdona»ni ortga qaytaramiz.", "Yaxshisi, buni hech kim ko'rmadi deb hisoblaymiz. Qayta yuring.", "Ortga qaytaramiz. Tarix buni kechirmaydi, lekin men kechiraman."],
+    idle1: ["Shoshilmang, shoshilmang. Kun hali uzun... yil ham.", "O'ylayapsizmi yoki taxtaga she'r bag'ishlayapsizmi?", "Bu orada men choy damlab kelaymi?"],
+    idle2: ["Raqibingiz allaqachon qarib qoldi.", "Agar yana bir daqiqa o'ylasangiz, shaxmat qoidalari o'zgarib ketadi.", "Sizni kutib, men ham grossmeyster bo'lib ulgurdim."],
+    hint: [["Mayli, mo''jiza kutmay, o'zim aytaman:", "Ko'rinib turibdi, yordam kerak:"], ["Mana, ko'rdingizmi, qiyin emas ekan.", "Endi buni o'zingiz topdim deb aytishingiz mumkin."]],
+    chk: ["Ana, shohingizga mehmon keldi. Kutib oling.", "Shoh! Endi qochish san'atini ko'rsating."],
+    th: [["Kichik bir yangilik:", "Bilmagan bo'lsangiz:"], ["Balki buni ham sovg'a qilarsiz?", "Qiziq, sezdingizmi?"]],
+    win: ["Yutdingiz! Men ham ishonmayapman, lekin bu haqiqat.", "G'alaba! Bugungi kunni tarixga yozib qo'yamiz.", "Tabriklayman! Ko'rinib turibdi, darslarim bekor ketmabdi."],
+    lose: ["Yutqazdingiz. Kutilmagan, juda kutilmagan... ha, aslida kutilgan edi.", "Hechqisi yo'q, raqibingizga katta quvonch hadya qildingiz.", "Mag'lubiyat. Lekin chiroyli mag'lubiyat. Deyarli."]
+  }
+};
+export const TEACHER_STYLES = { jahl: "Jahldor", qattiq: "Qattiqqo'l", mehr: 'Mehribon', kinoya: 'Kinoyali' };
 export class Teacher {
-  constructor(strict = true) { this.strict = strict; }
-  hello() {
-    return this.strict
-      ? tidy(`${draw('sHello1', ["Xo'sh, keldingmi? Men sening ustozingman.", "Qani, o'tir. Men ustozingman, gapimga quloq sol.", "Salom. Bugun men senga shaxmat nimaligini ko'rsataman."])} ${draw('sHello2', ["O'zing yurasan, men kuzataman. Yaxshi yursang — indamayman, xato qilsang — ayamayman!", "Men senga yurishni ko'rsatmayman. O'ylaysan, o'zing topasan. Xato qilsang, baqiraman!", "Har bir yurishingni ko'rib turaman. Bo'sh-bayov yursang, o'zingdan ko'r!"])}`)
-      : tidy(`${draw('gHello1', ["Assalomu alaykum! Men sizning ustozingizman.", "Xush kelibsiz! Bugun birga o'rganamiz.", "Salom! Darsni boshlaymiz."])} ${draw('gHello2', ["Siz o'zingiz yurasiz, men esa yoningizdaman. Xato bo'lsa, tushuntirib beraman.", "Qo'rqmang, xato qilish — o'rganishning bir qismi. Har bir yurishni o'ylab qiling.", "Ishonaman, siz yaxshi o'ynaysiz. Men faqat kerak bo'lganda yordam beraman."])}`);
-  }
-  // only when the student asks (the lamp button)
-  hint(words, why) {
-    return this.strict ? tidy(`${draw('sHint', ["Mayli, bir marta yordam beraman.", "Hmm, o'zing topolmadingmi? Mana.", "Oxirgi marta aytaman."])} ${cap1(words)}. ${why.join(' ')} ${draw('sHint2', ["Keyingi safar o'zing top!", "Esingda tut!", "Endi o'yla, nega shunday."])}`)
-      : tidy(`${draw('gHint', ["Mana yordam:", "Maslahatim:", "Bir fikr:"])} ${words}. ${why.join(' ')} ${draw('gHint2', ["Siz buni o'zingiz ham topa olardingiz!", "Keyingi safar o'zingiz topasiz, ishonaman.", ""])}`);
-  }
+  constructor(style = 'jahl') { this.style = W[style] ? style : 'jahl'; this.strict = this.style === 'jahl' || this.style === 'qattiq'; this.sen = this.strict; }
+  d(key, i) { const v = W[this.style][key]; return draw(this.style + key + (i ?? ''), i !== undefined ? v[i] : v); }
+  get emo() { return { jahl: 'angry', qattiq: 'annoyed', mehr: 'friendly', kinoya: 'sarcastic' }[this.style]; }
+  hello() { return tidy(`${this.d('hello', 0)} ${this.d('hello', 1)}`); }
+  hint(words, why) { return tidy(`${this.d('hint', 0)} ${cap1(words)}. ${why.join(' ')} ${this.d('hint', 1)}`); }
   advise(words, why) { return this.hint(words, why); }
-  // after the student's move. r: {grade, best, bestWhy, threat, threatWhy, mate, hang:{type,sq}}
   react(r) {
-    const S = this.strict;
-    if (r.grade === 'best') return Math.random() < (S ? 0.45 : 0.6) ? { emo: S ? 'grateful' : 'friendly', undo: false, text: S
-      ? draw('sBest', ["Ana! O'ylasang bo'larkan-ku.", "Mana bu boshqa gap. Lekin maqtanma!", "To'g'ri. Shunday davom et, dangasalik qilma.", "Hmm... yaxshi. Kutmagan edim.", "Ha, mana shunday yuradi odam!", "Barakalla. Faqat burningni ko'tarma."])
-      : draw('gBest', ["Barakalla! Ajoyib yurish!", "Zo'r! Sizdan faxrlanaman.", "Aynan shunday! Siz to'g'ri o'ylayapsiz.", "Juda yaxshi, xuddi chempionlardek!", "Ajoyib! Shu ruhda davom eting.", "Mana ko'rdingizmi, siz uddalaysiz!"]) } : null;
+    const S = this.sen;
+    if (r.grade === 'best') return Math.random() < 0.5 ? { emo: this.style === 'jahl' ? 'grateful' : this.emo, undo: false, text: this.d('best') } : null;
     if (r.grade === 'ok') return null;
-    const hang = r.hang ? (S ? `${cap1(SEN[r.hang.type])} ${sqName(r.hang.sq)} da ochiq qolyapti-ku!` : `${cap1(MY[r.hang.type])} ${sqName(r.hang.sq)} katagida himoyasiz qolyapti.`) : '';
-    const SENACC = { 1: 'piyodangni', 2: 'otingni', 3: 'filingni', 4: 'ruhingni', 5: 'farziningni', 6: 'shohingni' };
-    const what = r.threatCap ? (S ? `${SENACC[r.threatCap]} oladi` : `${MYACC[r.threatCap]} oladi`) : r.threatCheck ? 'shoh beradi' : '';
+    const hang = r.hang ? (S ? `${cap1(SEN[r.hang.type])} ${sqName(r.hang.sq)} da ochiq qolyapti${this.style === 'jahl' ? '-ku!' : '.'}` : `${cap1(MY[r.hang.type])} ${sqName(r.hang.sq)} katagida himoyasiz qolyapti.`) : '';
+    const what = r.threatCap ? `${(S ? SENACC : MYACC)[r.threatCap]} oladi` : r.threatCheck ? 'shoh beradi' : '';
     const threat = r.mate ? (S ? `Endi senga mot keladi: ${r.threat}!` : `Endi raqibda mot tahdidi bor: ${r.threat}.`)
-      : (r.threat && what && !r.hang) ? (S ? `Endi raqib ${r.threat} yurib, ${what}!` : `Endi raqib ${r.threat} yurib, ${what}.`) : '';
+      : (r.threat && what && !r.hang) ? `Endi raqib ${r.threat} yurib, ${what}${S ? '!' : '.'}` : '';
     const better = r.best ? (S ? `To'g'risi — ${r.best}. ${r.bestWhy || ''}` : `Yaxshiroq yo'l — ${r.best}. ${r.bestWhy || ''}`) : '';
-    if (r.grade === 'inaccuracy') return { emo: S ? 'annoyed' : 'calm', undo: false, text: tidy(S
-      ? `${draw('sInacc', ["Hmm, bo'lar-bo'lmas yurish.", "Yarim-yorti o'ylabsan.", "Bu nima, chala yurishmi?", "Bo'shang. Bundan yaxshisini bilasan-ku."])} ${hang} ${better}`
-      : `${draw('gInacc', ["Yomon emas, lekin aniqroq yo'l bor edi.", "Bu ham o'tadi, lekin yanada yaxshisini topsa bo'lardi.", "Kichik noaniqlik, hechqisi yo'q."])} ${better}`) };
-    const big = r.grade === 'blunder';
-    const open = S
-      ? (big ? draw('sBlunder', ["Sen ahmoqmisan?! Qanaqa yurish bu?!", "G'irt to'poysan-ku, bilasanmi shuni?!", "Voy, boshim! Buni senga kim o'rgatgan?!", "Ko'zing qayerda, a?! Taxtaga qara!", "Shunaqa ham yurasanmi?! Uyalmaysanmi?!", "Miyang bilan o'yla, qo'ling bilan emas!", "Yana o'sha xato! Necha marta aytaman senga?!", "Bu shaxmat emas, bu bozor-ku!", "Ey, tavba! Bunaqa yurishni hatto boshlovchi ham qilmaydi!", "Nima, uxlab o'tiribsanmi?!", "Kallavaram! Donangni tekinga berib yubording!", "Lapashang! Ko'zingni ochib o'yna!", "To'nka! Bunaqa yurishdan keyin shaxmatni tashlab ket!", "Dangasa miya! O'ylashga erinyapsanmi?!"])
-             : draw('sMistake', ["Hoy, nima qilyapsan?!", "Yomon! Juda yomon!", "Bunaqa bo'shang yurishni ko'rmaganman!", "Shoshma deb aytdim-ku senga!", "Yo'q, bu yaramaydi!", "O'ylamay yurding, ko'rinib turibdi!"]))
-      : (big ? draw('gBlunder', ["Voy, bu jiddiy xato bo'ldi. Lekin qo'rqmang, bundan o'rganamiz.", "Hechqisi yo'q, xato hammada bo'ladi. Keling, ko'rib chiqamiz.", "To'xtang, bir lahza. Bu yurish yaxshi emas, sababini tushuntiraman."])
-             : draw('gMistake', ["Bu yurish unchalik yaxshi emas.", "Hmm, bu yerda yaxshiroq yo'l bor edi.", "Bir oz shoshildingiz."]));
-    const tail = S
-      ? (big || true ? draw('sUndo', ["Qaytar! O'ylab yur!", "Ortga qaytar va yana o'yla!", "Qaytar dedim! Bu safar boshing bilan o'yla!", "Qayta yur. Va diqqat bilan!"]) : '')
-      : draw('gUndo', ["Keling, ortga qaytamiz va qaytadan o'ylaymiz. Siz uddalaysiz!", "Qaytaramiz. Siz bundan ham yaxshi o'ynay olasiz!", "Ortga qaytaramiz. Har bir chempion shunday xatolardan o'sgan."]);
-    return { emo: S ? 'angry' : 'calm', undo: big || S, text: tidy(`${open} ${hang} ${threat} ${better} ${(big || S) ? tail : draw('gMotiv', ["Davom eting, keyingi yurishda e'tiborli bo'ling.", "Siz o'rganyapsiz, bu eng muhimi."])}`) };
+    if (r.grade === 'inaccuracy') return { emo: this.emo, undo: false, text: tidy(`${this.d('inacc')} ${S ? hang : ''} ${better}`) };
+    const big = r.grade === 'blunder', undo = big || this.strict;
+    const tail = undo ? this.d('undo') : (this.style === 'mehr' ? this.d('motiv') : '');
+    return { emo: this.emo, undo, text: tidy(`${this.d(big ? 'blunder' : 'mistake')} ${hang} ${threat} ${better} ${tail}`) };
   }
-  // the student thinks too long
-  idle(n) {
-    if (!this.strict) return draw('gIdle', ["Shoshmang, lekin vaqt ham muhim. Qaysi dona eng yomon turibdi? Shundan boshlang.", "O'ylayapsizmi? Juda yaxshi. Faqat taxtadagi tahdidlarni ham tekshiring.", "Qiyin pozitsiya, bilaman. Markazga va shohingiz xavfsizligiga qarang.", "Siz uddalaysiz! Bir qarorga keling, xato bo'lsa — birga tuzatamiz.", "Agar qiynalsangiz, chiroqcha tugmasini bosing, yordam beraman."]);
-    const L1 = ["Hoy! Qachongacha o'ylaysan?! Uxlab qoldingmi?!", "Nima, taxtaga qarab haykal bo'ldingmi?! Yur endi!", "Bir yurish uchun shuncha o'ylaydimi odam?! Tez bo'l!", "Ey, kallavaram! Soat ketyapti, sen esa qotib o'tiribsan!", "O'ylayapsanmi yoki tush ko'ryapsanmi?! Yur!", "Mening sabrim tugayapti! Yur dedim!"];
-    const L2 = ["Hali ham o'tiribsanmi?! Seni kutib soqolim o'sib ketdi!", "Lapashang! Raqib allaqachon choy ichib bo'ldi, sen hali yurmading!", "Dangasa! Shaxmatda vaqt ham dona, uni bekorga yo'qotyapsan!", "To'nkadek o'tirma! Biror narsa qil!", "Bu darsmi yoki uyqu soatimi?! Yur deyapman!", "G'irt to'poysan-ku! Oddiy yurishni topolmayapsan!"];
-    return draw(n < 1 ? 'sIdle1' : 'sIdle2', n < 1 ? L1 : L2);
-  }
-  // after the opponent's move: only when there is real danger
+  idle(n) { return this.d(n < 1 ? 'idle1' : 'idle2'); }
   oppMove(c, myColor, m) {
-    const S = this.strict, h = hanging(c, myColor);
-    if (c.inCheck()) return Math.random() < 0.6 ? (S ? draw('sChk', ["Shoh berdi! Uxlama, himoyalan!", "Ana, shohingga hujum! Endi nima qilasan?", "Shoh! Tez, lekin o'ylab javob ber!"]) : draw('gChk', ["Shohingizga shoh berildi. Xotirjam, yo'li bor.", "Shoh! Qochish, to'sish yoki olish — tanlang."])) : null;
-    if (h.length && h[0].gain >= 3) { const x = h[0]; return S ? tidy(`${draw('sTh', ["Qara!", "Ko'ryapsanmi?", "Hoy, ehtiyot bo'l!"])} ${cap1(SEN[x.type])} ${sqName(x.sq)} da hujum ostida. ${draw('sTh2', ["Ko'rmay qolsang, o'zingdan ko'r!", "Bunga javob ber!", "Endi ko'zingni och!"])}`)
-      : tidy(`${draw('gTh', ["Diqqat qiling:", "Bir narsaga e'tibor bering:"])} ${MY[x.type]} ${sqName(x.sq)} katagida hujum ostida.`); }
+    const S = this.sen, h = hanging(c, myColor);
+    if (c.inCheck()) return Math.random() < 0.6 ? this.d('chk') : null;
+    if (h.length && h[0].gain >= 3) { const x = h[0]; return tidy(`${this.d('th', 0)} ${S ? SEN[x.type] : MY[x.type]} ${sqName(x.sq)}${S ? ' da' : ' katagida'} hujum ostida. ${this.d('th', 1)}`); }
     return null;
   }
-  end(won) {
-    const S = this.strict;
-    return won ? (S ? draw('sEndW', ["Hmm... Yutding. Yomon emas. Lekin hali o'rganadigan narsa ko'p!", "Ana, yutding! Ko'rdingmi, men senga bekorga baqirmagan ekanman.", "Yutding. Bugun xursandman, lekin buni hech kimga aytma!"]) : draw('gEndW', ["Tabriklayman! Siz ajoyib o'ynadingiz!", "Barakalla! Bu g'alaba — mehnatingiz samarasi.", "Zo'r! Men sizdan faxrlanaman. Shu ruhda davom eting!"]))
-      : (S ? draw('sEndL', ["Yutqazding. Yig'lama! Xatolaringdan o'rgan, ertaga yana kelasan!", "Ana ko'rdingmi? Gapimga quloq solmading. Ertaga yana dars!", "Mag'lubiyat. Lekin chempionlar ham yutqazgan. Ertaga qaytib kel!"]) : draw('gEndL', ["Hechqisi yo'q! Har bir mag'lubiyat — yangi dars. Ertaga yana o'ynaymiz.", "Tushkunlikka tushmang. Javohir Sindarov ham yutqazgan partiyalaridan o'rganib chempion bo'lgan.", "Siz kundan kunga o'sib boryapsiz. Bu eng muhimi!"]));
-  }
+  end(won) { return this.d(won ? 'win' : 'lose'); }
 }
