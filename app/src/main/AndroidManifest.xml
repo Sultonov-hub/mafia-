@@ -4,10 +4,6 @@
     android:versionCode="1"
     android:versionName="1.0">
     <uses-permission android:name="android.permission.VIBRATE" />
-    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
-    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
-    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
-    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
     <queries>
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
@@ -15,7 +11,7 @@
         <package android:name="com.github.olga_yakovleva.rhvoice.android" />
     </queries>
     <application
-        android:label="Shaxmat 3D"
+        android:label="Prezident"
         android:icon="@mipmap/ic_launcher"
         android:hardwareAccelerated="true"
         android:allowBackup="true">

@@ -1,4 +1,4 @@
-package uz.qmg.shaxmat;
+package uz.qmg.prezident;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -39,7 +39,6 @@ public class MainActivity extends Activity {
     private boolean triedRh = false;
     private ValueCallback<Uri[]> fileCb;
     private volatile Gapiring gapi;
-    private BtLink bt;
     private volatile String gapiState = "init";
     // Gapiring pipeline: one thread synthesizes (also ahead of time), another plays — so the next line is ready when the current one ends
     private final ExecutorService synthQ = Executors.newSingleThreadExecutor();
@@ -183,8 +182,6 @@ public class MainActivity extends Activity {
             }
         });
         web.addJavascriptInterface(new Bridge(), "NativeTTS");
-        bt = new BtLink(this, web);
-        web.addJavascriptInterface(bt, "NativeBT");
         setContentView(web);
         immersive();
         initTts(null);
@@ -291,7 +288,6 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
-        if (req == BtLink.REQ_ENABLE && bt != null) { bt.onEnable(res == RESULT_OK); return; }
         if (req == PICK_IMAGE && fileCb != null) {
             Uri[] r = null;
             if (res == RESULT_OK && data != null && data.getData() != null) r = new Uri[]{data.getData()};
@@ -327,14 +323,8 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onResume() { super.onResume(); web.onResume(); immersive(); }
-
     @Override
-    public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
-        super.onRequestPermissionsResult(req, perms, res);
-        if (req == BtLink.REQ_PERM && bt != null) bt.onPerm(res.length > 0 && res[0] == android.content.pm.PackageManager.PERMISSION_GRANTED);
-    }
-    @Override
-    protected void onDestroy() { if (bt != null) bt.close(); if (tts != null) tts.shutdown(); stopGapi(); synthQ.shutdownNow(); playQ.shutdownNow(); Gapiring g = gapi; if (g != null) try { g.close(); } catch (Throwable ignored) { } super.onDestroy(); }
+    protected void onDestroy() { if (tts != null) tts.shutdown(); stopGapi(); synthQ.shutdownNow(); playQ.shutdownNow(); Gapiring g = gapi; if (g != null) try { g.close(); } catch (Throwable ignored) { } super.onDestroy(); }
 
     @Override
     public void onBackPressed() {

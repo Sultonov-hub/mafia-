@@ -1,12 +1,10 @@
-import subprocess, base64, json
-run = lambda args: subprocess.run(["npx", "esbuild"] + args, check=True)
-run(["src/worker.js", "--bundle", "--format=iife", "--minify", "--target=es2020", "--outfile=dist/worker.js", "--log-level=warning"])
-run(["src/main.js", "--bundle", "--format=iife", "--minify", "--target=es2020", "--outfile=dist/app.js", "--log-level=warning"])
-worker = open("dist/worker.js").read()
-js = "var __WORKER_SRC=" + json.dumps(worker) + ";\n" + open("dist/app.js").read()
-js = js.replace("</script", "<\\/script")
+import subprocess, base64, json, shutil
+subprocess.run(["npx", "esbuild", "src/main.js", "--bundle", "--format=iife", "--minify", "--target=es2020", "--outfile=dist/app.js", "--log-level=warning"], check=True)
+js = open("dist/app.js").read().replace("</script", "<\\/script")
 img = lambda p: "data:image/jpeg;base64," + base64.b64encode(open(p, "rb").read()).decode()
-html = open("src/index.html").read().replace("IMG_ORION", img("src/img/orion.jpg"))
-html = html.replace("<script>/*APP*/</script>", "<script>" + js + "</script>")
+I = {"orion": img("src/img/orion.jpg"), "orionFace": img("src/img/orion_face.jpg")}
+for i in range(10): I["a%d" % i] = img("src/img/a%d.jpg" % i)
+html = open("src/index.html").read().replace("<script>/*IMG*/</script>", "<script>window.IMG=" + json.dumps(I) + "</script>").replace("<script>/*APP*/</script>", "<script>" + js + "</script>")
 open("dist/index.html", "w").write(html)
+shutil.copy("dist/index.html", "../app/src/main/assets/index.html")
 print(len(html) // 1024, "KB")

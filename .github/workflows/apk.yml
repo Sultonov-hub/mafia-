@@ -1,7 +1,7 @@
-name: Build Shaxmat 3D APK
+name: Build Prezident APK
 on:
   push:
-    branches: [shaxmat]
+    branches: [prezident]
   workflow_dispatch:
 permissions:
   contents: write
@@ -19,12 +19,12 @@ jobs:
       - name: Align
         run: |
           BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
-          $BT/zipalign -f -p 4 app/build/outputs/apk/release/app-release-unsigned.apk Shaxmat3D_unsigned.apk
-          ls -la Shaxmat3D_unsigned.apk
+          $BT/zipalign -f -p 4 app/build/outputs/apk/release/app-release-unsigned.apk Prezident_unsigned.apk
+          ls -la Prezident_unsigned.apk
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: shaxmat-build-${{ github.run_number }}
-          name: Shaxmat 3D build ${{ github.run_number }}
+          tag_name: prezident-build-${{ github.run_number }}
+          name: Prezident build ${{ github.run_number }}
           prerelease: true
           make_latest: false
-          files: Shaxmat3D_unsigned.apk
+          files: Prezident_unsigned.apk
