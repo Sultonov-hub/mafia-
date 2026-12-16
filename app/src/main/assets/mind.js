@@ -190,10 +190,19 @@
     var f = flat(text);
     return /\?/.test(text) || /\b(nima|kim|qanday|qanaqa|qayer\w*|nega|nimaga|haqida|qachon|necha\w*|qancha|qaysi|tushuntir\w*|aytib ber\w*|gapirib ber\w*|malumot|bilasanmi|bilasizmi|degani|anglatadi|ekanligi)\b/.test(f);
   }
+  var COMMON = {};
+  ('men sen siz biz ular bugun ertaga kecha hozir qilay qilaman qilish qilsa qil bor yoq yaxshi yomon katta kichik kerak mumkin ' +
+   'ish uy odam narsa vaqt kun yil oy hafta soat yana juda eng kop oz qanaqa nimaga keyin oldin dunyo hayot gap soz savol javob ' +
+   'bilan uchun lekin ammo yoki ham endi qayta birinchi ikkinchi boshqa hamma har hech biror nimadir').split(' ').forEach(function (w) { COMMON[w] = 1; });
   // keys for the offline encyclopedia: whole topic first, then shorter pieces, each without Uzbek endings
   function encyKeys(text) {
     var w = topicWords(text), keys = [], seen = {};
-    function add(k) { k = k.trim(); if (k.length > 1 && !seen[k]) { seen[k] = 1; keys.push(k); } }
+    function add(k) {
+      k = k.trim();
+      if (k.length < 2 || seen[k]) return;
+      if (k.indexOf(' ') < 0 && (k.length < 3 || COMMON[k])) return;   // a lone everyday word is not a topic
+      seen[k] = 1; keys.push(k);
+    }
     for (var n = Math.min(w.length, 4); n >= 1; n--) {
       for (var i = 0; i + n <= w.length; i++) {
         var part = w.slice(i, i + n);
