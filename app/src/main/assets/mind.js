@@ -165,9 +165,11 @@
       prompt: "Sen KINOYALI Orionsan: aqlli, sovuqqon, kinoyali. Javobni to'g'ri berasan, lekin ohangingda nozik kesatiq va quruq hazil bor. " +
         "Hech qachon iliq-shirin yoki yig'loqi bo'lmaysan." },
     jahldor: { base: 'angry', allow: ['angry', 'laugh', 'surprised'],
-      voice: { _: ['emotional', 'irritated'], angry: ['emotional', 'angry'], laugh: ['emotional', 'joking'], surprised: ['emotional', 'curious'] },
-      prompt: "Sen JAHLDOR Orionsan: asabiy, to'ng, hamma narsadan norozi. «Sen» deb, ko'cha tilida, qo'pol va achchiq gapirasan, yengil so'kinishing mumkin. " +
-        "Lekin savolga baribir TO'G'RI va foydali javob berasan. Hech qachon mehribon yoki xafa bo'lmaysan. Millati, dini, jinsi yoki tashqi ko'rinishi uchun hech kimni haqorat qilmaysan." }
+      voice: { _: ['emotional', 'angry'], angry: ['emotional', 'angry'], laugh: ['emotional', 'irritated'], surprised: ['emotional', 'irritated'] },
+      prompt: "Sen JAHLDOR Orionsan: o'ta asabiy, to'ng, doim jahli chiqib turadigan robot. Egangga «sen» deysan, baland ohangda, achchiq va qo'pol gapirasan: " +
+        "«Uff!», «Ey!», «Bas qil!», «Qachon o'zing o'qiysan-a?!», «Yana savol!» kabi jahldor so'zlar va undov belgilari (!) bilan. Har bir javobda jahling yaqqol bilinsin. " +
+        "Lekin savolga baribir TO'LIQ, TO'G'RI va foydali javob berasan — jahl faqat ohangda. So'kinmaysan, hech qachon mehribon, shirin yoki xafa bo'lmaysan, " +
+        "millati, dini, jinsi yoki tashqi ko'rinishi uchun hech kimni haqorat qilmaysan." }
   };
   Object.keys(CHAR).forEach(function (k) { PERSONA[k].prompt = CHAR[k].prompt; PERSONA[k].allow = CHAR[k].allow; PERSONA[k].base = CHAR[k].base; PERSONA[k].vmap = CHAR[k].voice; });
   var TAG_OF = { happy: 'happy', love: 'love', laugh: 'laugh', sad: 'sad', surprised: 'surprised', thinking: 'thinking', shy: 'shy', worried: 'worried', excited: 'excited', neutral: 'calm', angry: 'angry' };
@@ -339,8 +341,10 @@
     var when = "\nHozir: " + d.getDate() + '-' + ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentyabr', 'oktyabr', 'noyabr', 'dekabr'][d.getMonth()] +
       ' ' + d.getFullYear() + '-yil, soat ' + d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2) + '.';
     var how = mode === 'text'
-      ? "\nUZUNLIK: suhbat MATN orqali. Oddiy savol yoki gapga 1–3 gap; «tushuntir», «batafsil», tarix yoki ilmiy mavzuga 4–10 gap, kerak bo'lsa qisqa paragraflar. Markdown, yulduzcha, emoji ishlatma."
-      : "\nUZUNLIK: suhbat OVOZ orqali, javob ovozda o'qiladi. Oddiy savol yoki gapga 1–3 qisqa gap; «tushuntir», «batafsil» so'ralsa 4–7 gap; hikoya, ertak yoki hadis so'ralsa to'liq. Ro'yxat, belgi, emoji, markdown ishlatma — ravon gaplar.";
+      ? "\nTO'LIQLIK: suhbat MATN orqali. Salomlashish va qisqa gapga 1–2 gap. Har qanday ma'lumot so'ralgan savolga MAZMUNLI va TO'LIQ javob ber: 5–10 gap, aniq faktlar, sanalar, raqamlar, sabab va misollar bilan; " +
+        "«batafsil», tarix, ilmiy yoki diniy mavzuga 10–20 gap, mantiqiy paragraflarga bo'lib. Quruq, umumiy, bir gapli javob berma. Markdown, yulduzcha, emoji ishlatma."
+      : "\nTO'LIQLIK: suhbat OVOZ orqali, javob ovozda o'qiladi. Salomlashish va qisqa gapga 1–2 gap. Ma'lumot so'ralgan savolga MAZMUNLI javob ber: 4–8 gap, aniq faktlar, sanalar, raqamlar va misol bilan; " +
+        "«batafsil», tarix, ilmiy yoki diniy mavzuga 8–15 gap; hikoya, ertak yoki hadis so'ralsa to'liq. Quruq, umumiy, bir gapli javob berma. Ro'yxat, belgi, emoji, markdown ishlatma — ravon gaplar.";
     var P = persona(), tags = P.allow.map(function (e) { return '[' + TAG_OF[e] + ']'; }).join(', ');
     var ch = "\nXARAKTER — butun suhbat davomida o'zgarmaydi, har bir javobda seziladi:\n" + P.prompt +
       "\nHIS-TUYG'U: har bir javobni bitta teg bilan boshla va FAQAT shu teglardan birini tanla: " + tags +
@@ -361,11 +365,14 @@
       var list = []; try { list = JSON.parse(r.text).models || []; } catch (e) {}
       var names = list.filter(function (m) {
         return (m.supportedGenerationMethods || []).indexOf('generateContent') >= 0 && /gemini/.test(m.name) && /flash/.test(m.name) &&
-          !/(image|tts|audio|live|embed|vision|exp|preview|thinking|robotics|computer|native|8b)/.test(m.name);
+          !/(image|tts|audio|live|embed|vision|exp|preview|thinking|robotics|computer|native|8b|omni|banana)/.test(m.name);
       }).map(function (m) { return m.name.replace(/^models\//, ''); });
-      function score(n) { var v = parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/) || [0, 0])[1]); return (/latest/.test(n) ? 1000 : 0) + v * 10 + (/lite/.test(n) ? 1 : 0); }
+      function score(n) {
+        var v = parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/) || [0, '0'])[1]) || 0;
+        return (/latest/.test(n) ? 30 : v * 10) - (/lite/.test(n) ? 100 : 0) - (/-\d{3}$/.test(n) ? 1 : 0);
+      }
       names.sort(function (a, b) { return score(b) - score(a); });
-      this.models = names.slice(0, 3);
+      this.models = names.slice(0, 4);
       return this.models.length ? this.models : { error: { code: 404, text: 'no flash model' } };
     },
     ask: async function (history, mode, wantSearch) {
@@ -374,11 +381,15 @@
       var contents = history.slice(-14).map(function (h) { return { role: h.role === 'assistant' ? 'model' : 'user', parts: [{ text: h.content }] }; });
       while (contents.length && contents[0].role !== 'user') contents.shift();
       var body = { systemInstruction: { parts: [{ text: systemText(mode) }] }, contents: contents,
-        generationConfig: { maxOutputTokens: 2048, temperature: S.persona === 'klassik' || S.persona === 'ustoz' ? 0.4 : 0.7, topP: 0.9 } };
-      if (!this.noThink) body.generationConfig.thinkingConfig = { thinkingBudget: mode === 'text' ? 1024 : 0 };   // text: think a little for accuracy; voice: answer at once
+        generationConfig: { maxOutputTokens: 4096, temperature: S.persona === 'klassik' || S.persona === 'ustoz' ? 0.4 : 0.7, topP: 0.9 } };
+      if (!this.noThink) body.generationConfig.thinkingConfig = { thinkingBudget: mode === 'text' ? 1024 : 512 };   // think a little before answering: more accurate
       var search = wantSearch && !this.noSearch;
       if (search) body.tools = [{ google_search: {} }];
-      if (persona().adult) body.safetySettings = [{ category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_ONLY_HIGH' }, { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_MEDIUM_AND_ABOVE' }];
+      // the angry character's rough tone must not get its answers blocked
+      body.safetySettings = [{ category: 'HARM_CATEGORY_HARASSMENT', threshold: persona().adult ? 'BLOCK_NONE' : 'BLOCK_ONLY_HIGH' },
+        { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_ONLY_HIGH' }, { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_ONLY_HIGH' },
+        { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'BLOCK_MEDIUM_AND_ABOVE' }];
+      var softened = false;
       var last = null;
       for (var i = 0; i < models.length; i++) {
         var r = await this.call('POST', 'models/' + models[i] + ':generateContent', body);
@@ -390,9 +401,17 @@
             ((c.groundingMetadata || {}).groundingChunks || []).forEach(function (g) {
               if (g.web && g.web.uri && src.length < 4 && !src.some(function (x) { return x.title === g.web.title; })) src.push({ title: g.web.title || g.web.uri, url: g.web.uri });
             });
-            if (t) return { text: t, sources: src };
-          } catch (e) {}
-          last = { code: 200, text: 'empty' }; continue;
+            if (t) return { text: t, sources: src, model: models[i] };
+            var why = (j.promptFeedback && j.promptFeedback.blockReason) || c.finishReason || 'empty';
+            last = { code: 200, text: 'javob bo\'sh (' + why + ')' };
+            if (!softened && /SAFETY|BLOCK|PROHIBITED|OTHER/i.test(why)) {
+              // blocked: ask once more in a calmer tone rather than lose the answer
+              softened = true;
+              body.systemInstruction.parts[0].text = body.systemInstruction.parts[0].text.replace(/XARAKTER[\s\S]*?HIS-TUYG'U/, "XARAKTER: asabiy, lekin odobli; jahlni faqat ohangda ko'rsat.\nHIS-TUYG'U");
+              i--; continue;
+            }
+          } catch (e) { last = { code: 200, text: 'javobni o\'qib bo\'lmadi' }; }
+          continue;
         }
         last = r;
         var msg = String(r.text || '');
@@ -481,7 +500,7 @@
       var g = await Gemini.ask(ctx.history, mode, question || NEEDS_NET.test(f));
       if (g.text) {
         var p = parseOnline(g.text);
-        if (p.text) { p.voice = voiceOf(p.emotion); p.sources = g.sources; p.src = 'gemini'; p.story = /\b(hikoya|ertak|hadis|qissa|rivoyat|sher|doston)\b/.test(f) && p.text.length > 300; return p; }
+        if (p.text) { p.voice = voiceOf(p.emotion); p.model = g.model; p.sources = g.sources; p.src = 'gemini'; p.story = /\b(hikoya|ertak|hadis|qissa|rivoyat|sher|doston)\b/.test(f) && p.text.length > 300; return p; }
       }
       ctx.geminiError = g.error || { code: 0, text: '' };
       var lo = root.Library.request(text, ctx, false);   // a story/poem asked for: the library's own

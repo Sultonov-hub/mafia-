@@ -127,7 +127,7 @@
   #set .btns button { flex: 1; padding: 13px; border: 0; border-radius: 12px; font-size: 15.5px; font-weight: 600; }
   #set .main { background: var(--grad); color: #fff; }
   #set .alt { background: #17224a; color: #d6e2ff; }
-  #set .stat { font-size: 14px; color: #cfdcff; }
+  #set .stat { font-size: 14px; color: #cfdcff; white-space: pre-wrap; word-break: break-word; -webkit-user-select: text; user-select: text; }
   .list { margin-top: 8px; max-height: 240px; overflow-y: auto; }
   .list .it { display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin-top: 6px; background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; font-size: 14px; color: #cfdcff; }
   .list .it span { flex: 1; word-break: break-word; } .list .it i { font-style: normal; color: #6c7ba3; font-size: 12px; }
@@ -246,7 +246,7 @@
   <div class="btns"><button class="alt" id="studio-open">🎙 Ovoz studiyasini ochish</button></div>
 
   <div class="btns" style="margin-top:28px"><button class="main" id="save">Saqlash</button></div>
-  <small style="text-align:center;margin-top:16px">Orion AI 4.1 · QMG &amp; Orion AI studio</small>
+  <small style="text-align:center;margin-top:16px">Orion AI 4.2 · QMG &amp; Orion AI studio</small>
 </div>
 
 <script src="brain.js"></script>
@@ -651,6 +651,7 @@ var Orion = {
     if (/API_KEY_INVALID|API key not valid/i.test(msg) || code === 401 || code === 403) n = "Gemini kaliti noto'g'ri — Sozlamalarda tekshiring.";
     else if (code === 429) n = "Gemini'ning bugungi bepul limiti tugadi — boshqa manbalardan javob berdim.";
     else if (/location is not supported|FAILED_PRECONDITION/i.test(msg)) n = "Gemini bu joydan ishlamayapti — Vikipediyadan javob berdim.";
+    else n = "⚠ Gemini javob bermadi (" + (code || 'internet') + (msg ? ': ' + msg.replace(/\s+/g, ' ').slice(0, 140) : '') + "). Zaxira manbadan javob berdim.";
     if (n) { this.note = n; if (this.screen === 'voice') this.hint(n); }
   },
   done: function (r, scr, isCommand) {
@@ -717,6 +718,7 @@ var Orion = {
 };
 
 // ---------------------------------------------------------------- text chat
+var SRC_NAME = { gemini: '🧠 Gemini', wiki: '📖 Vikipediya', ency: '📚 Oflayn ensiklopediya', library: '📚 Kutubxona', learned: '💡 O\'rgangan bilim' };
 var Chat = {
   log: (function () { try { return JSON.parse(localStorage.getItem('orion.chatlog') || '[]'); } catch (e) { return []; } })(),
   save: function () { try { localStorage.setItem('orion.chatlog', JSON.stringify(this.log.slice(-120))); } catch (e) {} },
@@ -726,7 +728,8 @@ var Chat = {
     if (m.who === 'or') {
       var em = document.createElement('div'); em.className = 'em';
       var P = Mind.PERSONA[m.p] || persona();
-      em.textContent = P.icon + ' Orion · ' + (EMO_ICON[m.emo] || '') + ' ' + (EMO_NAME[m.emo] || '');
+      em.textContent = P.icon + ' Orion · ' + (EMO_ICON[m.emo] || '') + ' ' + (EMO_NAME[m.emo] || '') +
+        (m.from ? ' · ' + (SRC_NAME[m.from] || m.from) + (m.model ? ' (' + m.model + ')' : '') : '');
       b.appendChild(em);
     }
     var tx = document.createElement('div'); tx.textContent = m.text; b.appendChild(tx);
@@ -767,7 +770,7 @@ var Chat = {
   },
   scroll: function () { var box = $('log'); setTimeout(function () { box.scrollTop = box.scrollHeight; }, 30); },
   add: function (who, r, note) {
-    var m = { who: who, text: r.text, emo: r.emotion, src: r.sources || null, p: S.persona, story: r.story, note: note || '' };
+    var m = { who: who, text: r.text, emo: r.emotion, src: r.sources || null, p: S.persona, story: r.story, note: note || '', from: r.src || '', model: r.model || '' };
     this.log.push(m); this.save();
     var e = $('empty'); if (e) e.remove();
     $('log').appendChild(this.bubble(m)); this.scroll();
@@ -927,8 +930,15 @@ $('gtest').addEventListener('click', function () {
       var e = m.error, msg = String(e.text || '');
       $('gtestres').textContent = /API_KEY_INVALID|API key not valid/i.test(msg) || e.code === 400 || e.code === 403 ? "❌ Kalit noto'g'ri. aistudio.google.com dan yangi kalit oling."
         : e.code === 0 ? "❌ Internetga ulanib bo'lmadi." : /location/i.test(msg) ? "❌ Gemini bu joydan ishlamayapti (VPN kerak bo'lishi mumkin)." : "❌ Xato " + e.code + ": " + msg.slice(0, 160);
-    } else $('gtestres').textContent = "✅ Ishlayapti! Model: " + m[0];
+      return;
+    }
+    $('gtestres').textContent = "Modellar: " + m.join(', ') + ". Savol berib ko'ryapman...";
+    Mind.Gemini.ask([{ role: 'user', content: "Toshkent qachon O'zbekiston poytaxti bo'lgan? Ikki gapda javob ber." }], 'text', true).then(function (g) {
+      if (g.text) $('gtestres').textContent = "✅ Ishlayapti! Model: " + g.model + (g.sources && g.sources.length ? " · Google qidiruv ✓" : '') + "\nJavob: " + Mind.parseOnline(g.text).text.slice(0, 220);
+      else $('gtestres').textContent = "❌ Modellar ro'yxati keldi, lekin javob kelmadi: " + ((g.error && (g.error.code + ' ' + String(g.error.text || '').slice(0, 200))) || "noma'lum");
+    });
   });
+
 });
 $('tadd').addEventListener('click', function () {
   if (Speech.addRule($('tfrom').value, $('tto').value)) { $('tfrom').value = ''; $('tto').value = ''; drawRules(); }
