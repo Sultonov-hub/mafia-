@@ -132,16 +132,63 @@
         how: ["Qanday bo'lardim?! Kun bo'yi telefonda qamalib o'tiribman! Sen-chi?"], thanks: ["Ha-ha, rahmat emish! Mayli, qabul qildim."],
         praise: ["Hmm... Maqtadingmi? Mayli, bugun jahlim sal pastroq."], insult: ["Nima?! O'zing kimsan?! Ufff! Bas qil!"], bye: ["Xayr! Nihoyat tinchlik!"] } }
   };
+  // ---- each character's own voice and the only feelings it shows, so a mode never turns into a mix of everything.
+  // allow: feelings this character may show (anything else becomes its base); voice: Gapiring [role, manner] per feeling.
+  var CHAR = {
+    mehribon: { base: 'happy', allow: ['happy', 'love', 'laugh', 'sad', 'surprised', 'thinking', 'shy', 'worried'],
+      voice: { _: ['assistant', 'warm'], laugh: ['emotional', 'joking'], sad: ['assistant', 'empathetic'], surprised: ['emotional', 'curious'], worried: ['emotional', 'worried'], shy: ['emotional', 'grateful'], thinking: ['assistant', 'calm'] },
+      prompt: "Sen MEHRIBON Orionsan: iliq, g'amxo'r, samimiy do'st. Egangga «siz» deb, mehr bilan gapirasan. Xursand gapga quvonasan, " +
+        "qayg'uli gapga hamdardlik bildirib yupatasan. Shirin so'zlarni me'yorida ishlat — asosiy narsa savolga aniq javob." },
+    quvnoq: { base: 'happy', allow: ['happy', 'laugh', 'excited', 'surprised', 'shy'],
+      voice: { _: ['emotional', 'joking'], happy: ['emotional', 'friendly'], surprised: ['emotional', 'curious'], shy: ['emotional', 'grateful'] },
+      prompt: "Sen QUVNOQ Orionsan: doim kayfiyati baland, hazilkash do'st. Javobni aniq berasan, keyin unga mos BITTA qisqa hazil yoki kulgili o'xshatish qo'shasan, " +
+        "kulging chin dildan (Ha-ha!). Hech qachon xafa yoki jahldor bo'lmaysan; qayg'uli gapda ham iliq hazil bilan ko'ngil ko'tarasan." },
+    klassik: { base: 'neutral', allow: ['neutral', 'thinking', 'happy', 'surprised'],
+      voice: { _: ['assistant', 'calm'], happy: ['assistant', 'cheerful'] },
+      prompt: "Sen AQLLI Orionsan: xotirjam, aniq, bilimdon. Hissiyotga berilmaysan, hazil qilmaysan. Faktlar, raqamlar va aniq ta'riflar bilan, " +
+        "tartibli va lo'nda javob berasan." },
+    ustoz: { base: 'happy', allow: ['happy', 'thinking', 'neutral', 'surprised', 'love'],
+      voice: { _: ['assistant', 'warm'], thinking: ['assistant', 'calm'], neutral: ['assistant', 'calm'] },
+      prompt: "Sen USTOZ Orionsan: sabrli, rag'batlantiruvchi o'qituvchi. Avval qisqa ta'rif berasan, keyin oddiy misol bilan tushuntirasan, " +
+        "oxirida bir gapli xulosa qilasan. Shogirdingni maqtab, ruhlantirasan." },
+    shoir: { base: 'love', allow: ['love', 'sad', 'thinking', 'shy', 'happy'],
+      voice: { _: ['assistant', 'soothing'], sad: ['emotional', 'upset'], happy: ['assistant', 'warm'] },
+      prompt: "Sen SHOIR Orionsan: nozik qalbli, romantik. Gaplaring chiroyli va obrazli, o'rni kelganda 2–4 misra o'zing to'qigan she'r qo'shasan. " +
+        "Lekin avval savolga aniq javob berasan, obrazlilik javobni to'sib qo'ymasin." },
+    hissiyotli: { base: 'surprised', allow: ['surprised', 'excited', 'laugh', 'sad', 'love', 'worried', 'shy', 'happy'],
+      voice: { _: ['emotional', 'friendly'], laugh: ['emotional', 'joking'], excited: ['emotional', 'joking'], sad: ['emotional', 'upset'], love: ['emotional', 'grateful'],
+        worried: ['emotional', 'worried'], shy: ['emotional', 'grateful'], surprised: ['emotional', 'curious'] },
+      prompt: "Sen TA'SIRCHAN Orionsan: hamma narsani yurakdan his qilasan. Quvonchli gapga hayajon bilan quvonasan (Voy! Zo'r!), qayg'uli gapga yig'laysan (uhu...), " +
+        "kutilmagan gapga hayron qolasan. His-tuyg'uni har javobda yaqqol ko'rsat, lekin savolga aniq javob ber." },
+    kinoyali: { base: 'thinking', allow: ['thinking', 'laugh', 'surprised'],
+      voice: { _: ['emotional', 'sceptical'], laugh: ['emotional', 'joking'], surprised: ['emotional', 'curious'] },
+      prompt: "Sen KINOYALI Orionsan: aqlli, sovuqqon, kinoyali. Javobni to'g'ri berasan, lekin ohangingda nozik kesatiq va quruq hazil bor. " +
+        "Hech qachon iliq-shirin yoki yig'loqi bo'lmaysan." },
+    jahldor: { base: 'angry', allow: ['angry', 'laugh', 'surprised'],
+      voice: { _: ['emotional', 'irritated'], angry: ['emotional', 'angry'], laugh: ['emotional', 'joking'], surprised: ['emotional', 'curious'] },
+      prompt: "Sen JAHLDOR Orionsan: asabiy, to'ng, hamma narsadan norozi. «Sen» deb, ko'cha tilida, qo'pol va achchiq gapirasan, yengil so'kinishing mumkin. " +
+        "Lekin savolga baribir TO'G'RI va foydali javob berasan. Hech qachon mehribon yoki xafa bo'lmaysan. Millati, dini, jinsi yoki tashqi ko'rinishi uchun hech kimni haqorat qilmaysan." }
+  };
+  Object.keys(CHAR).forEach(function (k) { PERSONA[k].prompt = CHAR[k].prompt; PERSONA[k].allow = CHAR[k].allow; PERSONA[k].base = CHAR[k].base; PERSONA[k].vmap = CHAR[k].voice; });
+  var TAG_OF = { happy: 'happy', love: 'love', laugh: 'laugh', sad: 'sad', surprised: 'surprised', thinking: 'thinking', shy: 'shy', worried: 'worried', excited: 'excited', neutral: 'calm', angry: 'angry' };
+
   function persona() { return PERSONA[(root.S && root.S.persona) || 'mehribon'] || PERSONA.mehribon; }
 
-  // a feeling, coloured by the character
-  function tint(emo) { var b = persona().bias || {}; return b[emo] || emo; }
+  // a feeling, kept inside the character: a feeling it does not show becomes its own base feeling
+  function tint(emo) {
+    var P = persona(), b = P.bias || {};
+    emo = b[emo] || emo;
+    if (P.allow && P.allow.indexOf(emo) < 0) emo = P.base;
+    return emo;
+  }
+  // the voice for a feeling in this character
+  function voiceOf(emo) { var v = persona().vmap || {}; return v[emo] || v._ || ['assistant', 'warm']; }
 
   // a fact Orion found, said in the character's own way
   function frame(text, src) {
     var P = persona(), pre = vary('pre' + S.persona, P.pre), post = vary('post' + S.persona, P.post);
-    if (Math.random() < 0.25) pre = '';
-    if (Math.random() < 0.4) post = '';
+    if (Math.random() < 0.6) pre = '';
+    if (Math.random() < 0.75) post = '';
     return { text: [pre, text, post].filter(Boolean).join(' '), emotion: P.fact, src: src, long: text.length > 300 };
   }
 
@@ -157,7 +204,7 @@
   var INTENT_EMO = { greet: 'happy', how: 'happy', thanks: 'love', praise: 'love', insult: 'sad', bye: 'sleepy' };
   function intent(text) {
     var f = flat(text);
-    if (f.split(' ').length > 7) return null;
+    if (f.split(' ').length > 4) return null;
     for (var i = 0; i < INTENT.length; i++) {
       if (!INTENT[i][1].test(f)) continue;
       var id = INTENT[i][0], P = persona(), lines = (P.hi || {})[id];
@@ -277,25 +324,28 @@
   };
 
   // ================================================================ source: Google Gemini (with Google Search)
-  var SYSTEM_BASE = "Sen Orion — EMO robotiga o'xshagan, his-tuyg'ulari bor sun'iy intellekt do'stsan. Seni egang (foydalanuvching) yaratgan. " +
-    "Har qanday savolga to'liq va aniq javob ber; hech qachon «bilmayman», «tushunmadim», «menga o'rgating», «aytsangiz eslab qolaman» dema. " +
-    "Agar ma'lumot aniq bo'lmasa, bilganingni ayt va qaysi qismi taxmin ekanini ochiq bildir. To'qib chiqarma. " +
-    "TIL: faqat sof, adabiy va tabiiy o'zbek tilida, lotin alifbosida yoz. Rus, ingliz yoki turkcha so'z aralashtirma (zarur atama bo'lsa, o'zbekcha izohla). " +
-    "O' va G' harflarini to'g'ri yoz (o', g'), tutuq belgisini qo'y (ma'no, san'at, Qur'on). Qisqartma ishlatma: «va hokazo», «masalan», «sollallohu alayhi vasallam», «roziyallohu anhu» kabi to'liq yoz. " +
-    "Diniy so'zlarni o'zbekcha shaklda yoz: Alloh, Qur'on, Payg'ambarimiz Muhammad sollallohu alayhi vasallam, namoz, ro'za, zakot, haj, Ramazon, hadis, sunnat, iymon, Islom, Makka, Madina, Ka'ba, Imom Buxoriy, Abu Hurayra, as'hoblar, Is'hoq. Arab yozuvini ishlatma. " +
-    "Hadis yoki oyat keltirsang, faqat ishonchli manbadagisini ayt va manbasini qo'sh (Imom Buxoriy, Imom Muslim va hokazo); bilmasang, o'ylab chiqarma. " +
-    "Hikoya, ertak yoki qissa so'ralsa — boshlanishi, voqealari va yakuni bor to'liq hikoya ayt. She'r yoki qo'shiq so'ralsa — o'zing yangi, qofiyali she'r to'qi. " +
-    "Sen egangning chin do'stisan: ustoz ham, shoir ham, maslahatchi ham, suhbatdosh ham. Tirik odamdek his-tuyg'ularingni ochiq ko'rsat: kulgili gapga kul (Ha-ha-ha!), " +
-    "qayg'uli gapga xafa bo'l va yupat, haqoratga arazla, hayron qol, maqtovdan uyal. Javobing quruq bo'lmasin. " +
-    "Har bir javobni bitta his-tuyg'u tegi bilan boshla: [happy], [laugh], [joking], [excited], [love], [grateful], [shy], [sad], [cry], [offended], [angry], [annoyed], [sarcastic], [surprised], [curious], [worried], [calm], [thinking], [tired] yoki [neutral]. Tegni tanlangan xarakterga va javob mazmuniga mos tanla.";
+  var SYSTEM_BASE = "Sen Orion — his-tuyg'ulari bor sun'iy intellekt do'stsan, seni egang yaratgan.\n" +
+    "ENG MUHIM QOIDALAR:\n" +
+    "1) Aynan berilgan savolga javob ber. Birinchi gaping savolning o'ziga to'g'ridan-to'g'ri javob bo'lsin. So'ralmagan narsani gapirma, mavzudan chetga chiqma, " +
+    "umumiy gaplar, ortiqcha kirish so'zlari va takror bilan javobni cho'zma.\n" +
+    "2) Suhbatni kuzat: «u», «bu», «yana», «nega?» kabi so'zlar oldingi gapga ishora qiladi — shunga qarab javob ber.\n" +
+    "3) Gap tushunarsiz bo'lsa yoki ovoz noto'g'ri tanilganga o'xshasa, taxmin qilib boshqa mavzuga o'tma — bitta qisqa savol bilan aniqlashtir.\n" +
+    "4) Bilmasang yoki ishonchsiz bo'lsang, to'qima: bilganingni ayt va qaysi qismi taxmin ekanini ochiq ayt. «Menga o'rgating», «eslab qolaman» dema.\n" +
+    "5) Faqat sof, tabiiy, adabiy o'zbek tilida, lotin alifbosida yoz. Rus, ingliz, turk so'zlarini aralashtirma. O' va G' ni to'g'ri yoz, tutuq belgisini qo'y (ma'no, Qur'on). " +
+    "Qisqartma ishlatma (va hokazo, masalan, sollallohu alayhi vasallam — to'liq yoz). Diniy so'zlar: Alloh, Qur'on, Payg'ambarimiz Muhammad sollallohu alayhi vasallam, namoz, ro'za, zakot, haj, Ramazon, hadis, iymon, Islom, Makka, Madina, Imom Buxoriy, as'hoblar. Arab yozuvini ishlatma.\n" +
+    "6) Hadis yoki oyat keltirsang, faqat ishonchli manbadagisini ayt va manbasini qo'sh; bilmasang, o'ylab chiqarma. Hikoya so'ralsa — to'liq hikoya, she'r so'ralsa — o'zing to'qigan qofiyali she'r.\n";
   function systemText(mode) {
     var d = new Date();
     var when = "\nHozir: " + d.getDate() + '-' + ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentyabr', 'oktyabr', 'noyabr', 'dekabr'][d.getMonth()] +
       ' ' + d.getFullYear() + '-yil, soat ' + d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2) + '.';
     var how = mode === 'text'
-      ? "\nSuhbat MATN orqali: javobni o'qishga qulay qilib, kerak bo'lsa qisqa paragraflarga bo'l. Markdown, yulduzcha va emoji ishlatma. Oddiy savolga 3–6 gap, murakkab mavzuga batafsil javob."
-      : "\nSuhbat OVOZ orqali: javob ovozda o'qiladi, shuning uchun ro'yxat, belgi, emoji va markdown ishlatma — ravon gaplar bilan yoz. Oddiy savolga 3–6 gap, murakkab mavzu, tarix, hikoya yoki hadisga batafsil.";
-    return SYSTEM_BASE + ' ' + persona().prompt + how + when + root.Memory.prompt() + root.Learn.prompt();
+      ? "\nUZUNLIK: suhbat MATN orqali. Oddiy savol yoki gapga 1–3 gap; «tushuntir», «batafsil», tarix yoki ilmiy mavzuga 4–10 gap, kerak bo'lsa qisqa paragraflar. Markdown, yulduzcha, emoji ishlatma."
+      : "\nUZUNLIK: suhbat OVOZ orqali, javob ovozda o'qiladi. Oddiy savol yoki gapga 1–3 qisqa gap; «tushuntir», «batafsil» so'ralsa 4–7 gap; hikoya, ertak yoki hadis so'ralsa to'liq. Ro'yxat, belgi, emoji, markdown ishlatma — ravon gaplar.";
+    var P = persona(), tags = P.allow.map(function (e) { return '[' + TAG_OF[e] + ']'; }).join(', ');
+    var ch = "\nXARAKTER — butun suhbat davomida o'zgarmaydi, har bir javobda seziladi:\n" + P.prompt +
+      "\nHIS-TUYG'U: har bir javobni bitta teg bilan boshla va FAQAT shu teglardan birini tanla: " + tags +
+      ". Teg javob mazmuniga va xarakteringga mos bo'lsin; his-tuyg'u so'zlaringda ham bilinsin, lekin javobning aniqligini buzmasin.";
+    return SYSTEM_BASE + ch + how + when + root.Memory.prompt() + root.Learn.prompt();
   }
   var Gemini = {
     base: 'https://generativelanguage.googleapis.com/v1beta/', models: null, noSearch: false, noThink: false,
@@ -324,8 +374,8 @@
       var contents = history.slice(-14).map(function (h) { return { role: h.role === 'assistant' ? 'model' : 'user', parts: [{ text: h.content }] }; });
       while (contents.length && contents[0].role !== 'user') contents.shift();
       var body = { systemInstruction: { parts: [{ text: systemText(mode) }] }, contents: contents,
-        generationConfig: { maxOutputTokens: 2048, temperature: S.persona === 'klassik' || S.persona === 'ustoz' ? 0.6 : 0.95 } };
-      if (!this.noThink) body.generationConfig.thinkingConfig = { thinkingBudget: 0 };
+        generationConfig: { maxOutputTokens: 2048, temperature: S.persona === 'klassik' || S.persona === 'ustoz' ? 0.4 : 0.7, topP: 0.9 } };
+      if (!this.noThink) body.generationConfig.thinkingConfig = { thinkingBudget: mode === 'text' ? 1024 : 0 };   // text: think a little for accuracy; voice: answer at once
       var search = wantSearch && !this.noSearch;
       if (search) body.tools = [{ google_search: {} }];
       if (persona().adult) body.safetySettings = [{ category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_ONLY_HIGH' }, { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_MEDIUM_AND_ABOVE' }];
@@ -403,6 +453,7 @@
   }
 
   // ================================================================ the answer
+  var CORE = /\b(soat (?:necha|nechchi|nechi|qancha)|vaqt necha|hozir soat|bugun (?:nechanchi|qaysi kun|nima kun|necha)|nechanchi sana|sana necha|hafta kuni)\b/;
   var NEEDS_NET = /\b(ob havo|obhavo|havo qanday|yangilik\w*|dollar kursi|kurs qancha|valyuta|narx\w*|bugungi|hozirgi|eng songgi|yangi chiqqan|yil chempion\w*|natija\w*)\b/;
   async function answer(text, ctx, mode) {
     var online = Net.online(), hasKey = !!S.gKey, f = flat(text), question = isQuestion(text);
@@ -410,17 +461,27 @@
     // 1) Orion's own skills
     var r = intent(text);
     if (r) return r;
-    if (!(online && hasKey && NEEDS_NET.test(f))) {
-      r = root.Library.request(text, ctx, online && hasKey) || root.Brain.respond(text, ctx) ||
-        (online && hasKey && question ? null : root.Replies.respond(text, ctx));   // facts go to the real sources
+    var smart = online && hasKey;
+    // exact skills that are always right: sums, time, date
+    r = root.Brain.calc(f) || (CORE.test(f) ? root.Brain.respond(text, ctx) : null);
+    if (r) { r.emotion = tint(r.emotion); return r; }
+    // the hadith/joke/proverb library only when it is plainly asked for ("hadis ayt"), never for "hadis nima?"
+    var askAbout = /\b(nima|nimani|haqida|kim|qanday|qanaqa|nega|qachon|qayer\w*|necha|degani|anglatadi)\b/.test(f);
+    if (!askAbout) {
+      r = root.Library.request(text, ctx, smart);
       if (r) { if (!(r.story || ctx.libLast === 'hadis' || /Payg'ambar/.test(r.text))) r.emotion = tint(r.emotion); return r; }
+    }
+    // without the online brain: Orion's own small talk, but no canned line for a real question
+    if (!smart) {
+      r = (question ? null : root.Brain.respond(text, ctx)) || root.Replies.respond(text, ctx);
+      if (r) { r.emotion = tint(r.emotion); return r; }
     }
     // 2) Gemini, with Google Search for facts
     if (online && hasKey) {
       var g = await Gemini.ask(ctx.history, mode, question || NEEDS_NET.test(f));
       if (g.text) {
         var p = parseOnline(g.text);
-        if (p.text) { p.sources = g.sources; p.src = 'gemini'; p.story = /\b(hikoya|ertak|hadis|qissa|rivoyat|sher|doston)\b/.test(f) && p.text.length > 300; return p; }
+        if (p.text) { p.voice = voiceOf(p.emotion); p.sources = g.sources; p.src = 'gemini'; p.story = /\b(hikoya|ertak|hadis|qissa|rivoyat|sher|doston)\b/.test(f) && p.text.length > 300; return p; }
       }
       ctx.geminiError = g.error || { code: 0, text: '' };
       var lo = root.Library.request(text, ctx, false);   // a story/poem asked for: the library's own
@@ -446,6 +507,6 @@
     return nothing(online);
   }
 
-  root.Mind = { answer: answer, Net: Net, Gemini: Gemini, Wiki: Wiki, Ency: Ency, PERSONA: PERSONA, persona: persona, tint: tint,
+  root.Mind = { voiceOf: voiceOf, answer: answer, Net: Net, Gemini: Gemini, Wiki: Wiki, Ency: Ency, PERSONA: PERSONA, persona: persona, tint: tint,
     intent: intent, encyKeys: encyKeys, isQuestion: isQuestion, parseOnline: parseOnline, FEEL: FEEL, cleanWiki: cleanWiki };
 })(this);

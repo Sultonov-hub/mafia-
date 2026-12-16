@@ -28,9 +28,9 @@
   @keyframes glow { from { filter: drop-shadow(0 0 10px rgba(59,91,255,.4)); transform: scale(.98); } to { filter: drop-shadow(0 0 28px rgba(53,230,255,.7)); transform: scale(1.02); } }
 
   /* home */
-  #home { overflow-y: auto; touch-action: pan-y; padding: 14px 18px 26px; background: radial-gradient(ellipse at 50% 18%, #0d1640 0%, var(--bg) 62%); }
-  #home .top { display: flex; justify-content: space-between; align-items: center; }
-  #home .logo { mix-blend-mode: screen; -webkit-mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent), linear-gradient(to bottom, transparent, #000 5%, #000 95%, transparent); -webkit-mask-composite: source-in; mask-composite: intersect; display: block; width: 58vmin; max-width: 300px; margin: 6px auto 0; filter: drop-shadow(0 0 22px rgba(53,120,255,.45)); }
+  #home { justify-content: center; overflow-y: auto; touch-action: pan-y; padding: 14px 18px 26px; background: radial-gradient(ellipse at 50% 18%, #0d1640 0%, var(--bg) 62%); }
+  #home .top { position: absolute; top: 14px; left: 18px; right: 18px; display: flex; justify-content: space-between; align-items: center; }
+  #home .logo { margin-bottom: 18px !important; mix-blend-mode: screen; -webkit-mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent), linear-gradient(to bottom, transparent, #000 5%, #000 95%, transparent); -webkit-mask-composite: source-in; mask-composite: intersect; display: block; width: 58vmin; max-width: 300px; margin: 6px auto 0; filter: drop-shadow(0 0 22px rgba(53,120,255,.45)); }
   #home .tag { text-align: center; color: var(--dim); font-size: 15px; margin: 4px 0 16px; line-height: 1.4; }
   .big { width: 100%; display: flex; align-items: center; gap: 14px; text-align: left; border: 1px solid var(--line); border-radius: 22px; padding: 18px 16px;
     background: linear-gradient(135deg, rgba(192,60,255,.16), rgba(59,91,255,.14) 50%, rgba(53,230,255,.10)); margin-top: 12px; }
@@ -137,18 +137,16 @@
 </style>
 </head>
 <body>
-<div id="splash"><img src="logo.webp" alt="Orion AI"></div>
+<div id="splash"><img src="logo.png" alt="Orion AI"></div>
 
 <!-- ============================== HOME -->
 <div id="home" class="screen">
   <div class="top"><div></div><button class="ib" id="hgear" aria-label="Sozlamalar">⚙</button></div>
-  <img class="logo" src="logo.webp" alt="Orion AI">
-  <div class="tag">Sizning aqlli do'stingiz — gapiring yoki yozing,<br>har qanday savolga sof o'zbek tilida javob beraman.</div>
+  <img class="logo" src="logo.png" alt="Orion AI">
   <div id="modeRow"><span style="color:var(--dim);font-size:14px">Xarakter:</span><button class="chip pbtn"><span class="pic"></span><span class="pname"></span> ▾</button></div>
   <button class="big" id="goVoice"><div class="ic">🎙</div><div><div class="t">Ovozli suhbat</div><div class="d">Gapiring — Orion eshitadi, his-tuyg'u bilan ovozda javob beradi</div></div></button>
   <button class="big" id="goText"><div class="ic">💬</div><div><div class="t">Matnli suhbat</div><div class="d">Yozing — javobni o'qing, manbalarini ko'ring, xohlasangiz eshiting</div></div></button>
   <button id="keyCall">🧠 <b>Aqlli miyani yoqing.</b> Bepul Google Gemini kalitini kiritsangiz, Orion har qanday savolga Google qidiruv manbalari bilan javob beradi. Kiritish uchun bosing.</button>
-  <div id="brainBox"><div class="h">Orionning bilim manbalari</div><div id="brainRows"></div></div>
 </div>
 
 <!-- ============================== VOICE -->
@@ -248,7 +246,7 @@
   <div class="btns"><button class="alt" id="studio-open">🎙 Ovoz studiyasini ochish</button></div>
 
   <div class="btns" style="margin-top:28px"><button class="main" id="save">Saqlash</button></div>
-  <small style="text-align:center;margin-top:16px">Orion AI 4.0 · QMG &amp; Orion AI studio</small>
+  <small style="text-align:center;margin-top:16px">Orion AI 4.1 · QMG &amp; Orion AI studio</small>
 </div>
 
 <script src="brain.js"></script>
@@ -479,15 +477,13 @@ var EMO_VOICE = { happy: ['emotional', 'friendly'], laugh: ['emotional', 'joking
   surprised: ['emotional', 'curious'], love: ['assistant', 'warm'], shy: ['emotional', 'grateful'], sleepy: ['emotional', 'tired'],
   thinking: ['assistant', 'calm'], confused: ['emotional', 'confused'], worried: ['emotional', 'worried'] };
 function voiceFor(r, text) {
-  var P = persona(), long = text.length > 600;
+  // stories, hadiths and long explanations in the calm characters: the narrator; everything else in the character's own voice
   var calmChar = { mehribon: 1, klassik: 1, ustoz: 1, shoir: 1 }[S.persona];
-  if (S.gapiStyle === 'host' || (S.gapiStyle === 'mix' && (r.story || (long && calmChar)))) {
+  if (S.gapiStyle === 'host' || (S.gapiStyle === 'mix' && (r.story || (text.length > 600 && calmChar)))) {
     return ['narrator', r.story || /hikoya|ertak|hadis|rivoyat|qissa/i.test(Orion.lastAsk || '') ? 'tale' : 'book'];
   }
-  if (r.emotion === 'sad') return r.cry || S.persona === 'hissiyotli' || S.persona === 'jahldor' ? ['emotional', 'upset'] : ['assistant', 'empathetic'];
-  if (r.manner && EMOTIONAL[r.manner] && r.emotion !== 'neutral' && r.emotion !== P.base) return ['emotional', r.manner];
-  if (r.emotion === P.base || r.emotion === 'neutral' || !EMO_VOICE[r.emotion]) return P.voice;
-  return EMO_VOICE[r.emotion];
+  if (S.gapiStyle === 'live' && EMO_VOICE[r.emotion]) return EMO_VOICE[r.emotion];
+  return Mind.voiceOf(r.emotion);
 }
 
 // ---------------------------------------------------------------- Orion
@@ -560,7 +556,7 @@ var Orion = {
     S.persona = id; saveS(); drawTop(); $('pmenu').style.display = 'none';
     try { Native.stopListen(); Native.stopSpeak(); } catch (e) {}
     this.convo = false; this.mode = 'idle';
-    var P = persona(), r = { text: pick(P.hello), emotion: P.emo, keepWords: true };
+    var P = persona(), r = { text: pick(P.hello), emotion: Mind.tint(P.emo), keepWords: true };
     if (this.screen === 'text') { Chat.add('or', r); if (S.textVoice) this.say(r); else Face.set(r.emotion); }
     else if (this.screen === 'voice') this.say(r);
     else { Face.set(P.emo); drawHome(); }
@@ -664,6 +660,7 @@ var Orion = {
     if (this.history.length > 24) this.history = this.history.slice(-24);
     Memory.setHistory(this.history);
     if (!r.keepWords) r.text = Memory.applyFixes(r.text);
+    if (!(r.story || /Payg'ambar/.test(r.text))) r.emotion = Mind.tint(r.emotion || 'neutral');
     if (scr === 'text') {
       Chat.typing(false); Chat.add('or', r, this.note); this.note = '';
       if (S.textVoice) this.say(r); else { this.mode = 'idle'; Face.set(r.emotion); }
@@ -825,12 +822,6 @@ function drawHome() {
     ['✅', 'Kutubxona: hadis, hikoya, she\'r', Library.count() + ' ta'],
     [gs === 'ready' ? '✅' : gs === 'preparing' ? '⏳' : '⚪', "Oflayn o'zbekcha ovoz", gs === 'ready' ? 'tayyor' : gs === 'preparing' ? 'tayyorlanmoqda…' : 'telefon ovozi']
   ];
-  $('brainRows').innerHTML = '';
-  rows.forEach(function (r) {
-    var d = document.createElement('div'); d.className = 'r';
-    var a = document.createElement('span'); a.textContent = r[0]; var b = document.createElement('b'); b.textContent = r[1]; var c = document.createElement('span'); c.textContent = r[2];
-    d.appendChild(a); d.appendChild(b); d.appendChild(c); $('brainRows').appendChild(d);
-  });
   $('keyCall').style.display = S.gKey ? 'none' : 'block';
 }
 function drawStatus() {
