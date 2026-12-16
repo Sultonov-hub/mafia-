@@ -80,6 +80,9 @@ public class MainActivity extends Activity {
     private volatile Gapiring gapi;
     private volatile String gapiState = "preparing";
     private volatile int gapiToken = 0;
+    // offline Uzbek encyclopedia (built from uz.wikipedia)
+    private Ency ency;
+    private volatile boolean textMode = false;
 
     private static String md5(String x) {
         try {
@@ -162,8 +165,10 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         requestWindowFeature(Window.FEATURE_NO_TITLE);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
-                | WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        getWindow().setStatusBarColor(Color.rgb(3, 5, 16));
+        getWindow().setNavigationBarColor(Color.rgb(3, 5, 16));
 
         web = new WebView(this);
         web.setBackgroundColor(Color.BLACK);
@@ -177,6 +182,8 @@ public class MainActivity extends Activity {
         setContentView(web);
         hideBars();
         web.loadUrl("file:///android_asset/index.html");
+        ency = new Ency(this);
+        new Thread(new Runnable() { @Override public void run() { ency.prepare(); js("Orion.onEncy()"); } }, "ency").start();
         prepareVosk();   // offline Uzbek ears: ready in the background
         new Thread(new Runnable() {   // offline Uzbek voice: unpacks the model on the first run
             @Override public void run() {
@@ -228,6 +235,7 @@ public class MainActivity extends Activity {
     }
 
     private void hideBars() {
+        if (textMode) { web.setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE); return; }
         web.setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
                 | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                 | View.SYSTEM_UI_FLAG_FULLSCREEN
@@ -307,6 +315,15 @@ public class MainActivity extends Activity {
         gapiToken++;
         if (gapi != null) { try { gapi.stop(); } catch (Throwable ignored) { } }
         js("Orion.onPause()");
+    }
+
+    /** the back button goes to the home screen first; on the home screen it closes the app */
+    @Override
+    public void onBackPressed() {
+        if (web == null) { super.onBackPressed(); return; }
+        web.evaluateJavascript("(function(){try{return Orion.onBack();}catch(e){return false;}})()", new android.webkit.ValueCallback<String>() {
+            @Override public void onReceiveValue(String v) { if (!"true".equals(v)) finish(); }
+        });
     }
 
     @Override
@@ -582,6 +599,7 @@ public class MainActivity extends Activity {
                         c.setConnectTimeout(15000);
                         c.setReadTimeout(45000);
                         c.setRequestMethod(method);
+                        c.setRequestProperty("User-Agent", "OrionAI/4.0 (Android; uz.orion.ai)");
                         JSONObject h = new JSONObject(headersJson == null || headersJson.length() == 0 ? "{}" : headersJson);
                         JSONArray names = h.names();
                         if (names != null) for (int k = 0; k < names.length(); k++) {
@@ -611,6 +629,41 @@ public class MainActivity extends Activity {
                     }
                 }
             }).start();
+        }
+
+        /** text chat needs the keyboard: system bars come back so the page can shrink above it */
+        @JavascriptInterface
+        public void setTextMode(final boolean on) {
+            ui.post(new Runnable() { @Override public void run() { textMode = on; hideBars(); } });
+        }
+
+        /** offline encyclopedia: first matching key of a JSON array -> {"title","text"} or "" */
+        @JavascriptInterface
+        public String wikiLocal(String keysJson) { return ency == null ? "" : ency.lookup(keysJson); }
+
+        @JavascriptInterface
+        public String wikiState() {
+            try { JSONObject o = new JSONObject(); o.put("state", ency == null ? "none" : ency.state); o.put("articles", ency == null ? 0 : ency.articles); return o.toString(); }
+            catch (Exception e) { return "{}"; }
+        }
+
+        @JavascriptInterface
+        public void openUrl(final String url) {
+            if (url == null || !url.matches("https?://.+")) return;
+            ui.post(new Runnable() { @Override public void run() {
+                try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (Exception ignored) { }
+            } });
+        }
+
+        @JavascriptInterface
+        public void copy(final String text) {
+            ui.post(new Runnable() { @Override public void run() {
+                try {
+                    android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("Orion", text));
+                    android.widget.Toast.makeText(MainActivity.this, "Nusxa olindi", android.widget.Toast.LENGTH_SHORT).show();
+                } catch (Exception ignored) { }
+            } });
         }
 
         @JavascriptInterface

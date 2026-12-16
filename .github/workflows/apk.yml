@@ -22,6 +22,19 @@ jobs:
           cp -r vosk-model-small-uz-0.22/* app/src/main/assets/model-uz/
           rm -rf m.zip vosk-model-small-uz-0.22
           du -sh app/src/main/assets/model-uz
+      - name: Offline Uzbek encyclopedia (from uz.wikipedia)
+        continue-on-error: true
+        timeout-minutes: 25
+        run: |
+          for u in https://dumps.wikimedia.org/uzwiki/latest/uzwiki-latest-pages-articles.xml.bz2 \
+                   https://dumps.wikimedia.your.org/uzwiki/latest/uzwiki-latest-pages-articles.xml.bz2; do
+            curl -sfL --retry 3 -o uz.xml.bz2 "$u" && break
+          done
+          ls -la uz.xml.bz2
+          python3 tools/wikidump.py uz.xml.bz2 app/src/main/assets/wiki-uz.gz
+          rm -f uz.xml.bz2
+          ls -la app/src/main/assets/wiki-uz.gz
+          zcat app/src/main/assets/wiki-uz.gz | grep -m3 -E '^(amir temur|toshkent|fotosintez)\b' || true
       - name: Build APK (unsigned)
         run: gradle :app:assembleRelease --no-daemon
       - name: Align + signer tool
@@ -34,7 +47,7 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: orion-v${{ github.run_number }}
-          name: Orion AI build ${{ github.run_number }}
+          name: Orion AI 4.0 build ${{ github.run_number }}
           prerelease: true
           make_latest: false
           files: |

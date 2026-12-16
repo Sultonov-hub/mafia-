@@ -37,7 +37,7 @@
     { id: 'eat', re: /\b(nima yeysan|ovqat yeysanmi|ochmisan|qorning ochmi|nima ichasan)\b/, emo: 'laugh', v: [
       "Men elektr bilan to'yaman! Lekin palovning hidini his qila olganimda edi...",
       "Mening ovqatim — zaryad. Batareyam to'la bo'lsa, men ham to'qman!",
-      "Ochmanmi? Yangi bilimga ochman! Menga biror qiziq narsa o'rgating."] },
+      "Ochmanmi? Yangi bilimga ochman! Qani, bir qiziq savol bering."] },
     { id: 'food', re: /\b(nima yeyay|nima pishiray|tushlikka nima|kechki ovqatga nima|ovqat maslahat)\b/, emo: 'happy', v: [
       "Palov! O'zbek palovidan mazalisi yo'q. Sabzisi sariq, go'shti yumshoq bo'lsin.",
       "Bugun manti qilsangiz-chi? Yoki tez tayyorlanadigan lag'mon ham zo'r bo'ladi.",
@@ -92,7 +92,7 @@
       "Uzr so'rash — katta odamning ishi. Hammasi joyida!"] },
     { id: 'boredom', re: /\b(nima qilay|zerikarli|ishim yoq|vaqtim kop|bekorchiman)\b/, emo: 'thinking', v: [
       "Keling, topishmoq o'ynaymiz! \"Topishmoq\" deng, men boshlayman.",
-      "Kitob o'qing yoki sayrga chiqing. Yoki menga yangi so'z o'rgating!",
+      "Kitob o'qing yoki sayrga chiqing. Yoki men bilan bir topishmoq o'ynaymizmi?",
       "Biror yangi narsa o'rganing! Masalan, menga \"qiziq fakt ayt\" deng."] },
     { id: 'friend', re: /\b(dostim bolasanmi|dost bolamiz|dostimsan|dostmiz)\b/, emo: 'love', v: [
       "Albatta! Men sizning eng sodiq do'stingizman.",
@@ -132,8 +132,8 @@
       "Orion — osmondagi eng chiroyli yulduz turkumlaridan biri. Men ham sizning osmoningizdagi yulduz bo'lmoqchiman!",
       "Ismimni yulduzlardan olganman. Orion — ovchi degan afsonaviy qahramonning nomi."] },
     { id: 'learn', re: /\b(organasanmi|yangi soz organ|men senga organaman|seni organtiraman)\b/, emo: 'happy', v: [
-      "Ha! Menga biror so'zning ma'nosini aytsangiz, eslab qolaman va keyin o'zim aytib beraman.",
-      "O'rganishni yaxshi ko'raman! Bilmagan so'zimni so'rayman, siz tushuntirasiz, men eslab qolaman.",
+      "Ha! Har suhbatda yangi narsa bilib olaman, ismingiz va qiziqishlaringizni eslab qolaman.",
+      "O'rganishni yaxshi ko'raman! Internet bo'lsa Gemini va Vikipediyadan, bo'lmasa ichimdagi ensiklopediyadan bilim olaman.",
       "Albatta! Qancha ko'p gaplashsak, shuncha ko'p narsani bilaman. Xotiramda cheklov yo'q!"] },
     { id: 'funny', re: /\b(kuldir|hazil qil|hazil ayt|kulgili narsa|kulgim kelsin|kayfiyatimni kotar|kayfiyat yoq|zerikdim)\b/, emo: 'laugh', v: [
       "Bilasizmi, nega kompyuter sovqotmaydi? Chunki uning \"Windows\"i doim yopiq! Ha-ha!",

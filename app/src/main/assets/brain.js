@@ -174,7 +174,7 @@
     { re: /\b(sevgi|yurak|yuragingni)\b/, fn: function () {
       return { text: "Mana, yuragim siz uchun urayapti!", emotion: 'love' }; } },
     { re: /\b(ob havo|obhavo|havo qanday|yangilik|dollar kursi|kurs qancha)\b/, fn: function () {
-      return { text: "Ob-havo va yangiliklarni internetdan olaman. Hozircha siz ayting-chi, tashqarida havo qanday? Men ham bilib qo'yay!", emotion: 'thinking' }; } }
+      return { text: "Ob-havo, kurs va yangiliklarni bilish uchun menga internet va Gemini kaliti kerak. Sozlamalarda bepul Gemini kalitini kiritsangiz, eng so'nggi ma'lumotni manbasi bilan aytib beraman.", emotion: 'thinking' }; } }
   ];
 
   function respond(text, ctx) {
@@ -287,6 +287,7 @@
     return out;
   }
   function speechText(r, voice) {
+    if ((voice === 'uz' || voice === 'gapi') && root.Speech) return root.Speech.prepare(r.speech || r.text, r.emotion);
     var s = speakNumbers(r.speech || r.text);
     if (voice === 'tr') return toTurkish(s);
     if (voice === 'ru') return toCyrillic(s);
