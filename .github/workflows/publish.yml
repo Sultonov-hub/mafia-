@@ -1,0 +1,26 @@
+name: Publish Orion APK 4.2
+on:
+  push:
+    branches: [orion-apk-4.2]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Join parts
+        run: |
+          cat parts/apk.part* > Orion_AI_4.2.apk
+          echo "$(cat parts/SHA256)  Orion_AI_4.2.apk" | sha256sum -c
+          ls -la Orion_AI_4.2.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: orion-4.2
+          name: Orion AI 4.2
+          prerelease: true
+          make_latest: false
+          body: |
+            Orion AI 4.2 — to'liq va mazmunli javoblar, eng kuchli Gemini modeli, jahldor xarakter bloklanmaydi, javob manbasi va xatolar ko'rinadi.
+            Oldingi 4.x ustidan o'rnating (bir xil kalit).
+          files: Orion_AI_4.2.apk
