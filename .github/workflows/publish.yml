@@ -1,0 +1,27 @@
+name: Publish Orion APK 4.0
+on:
+  push:
+    branches: [orion-apk-4.0]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Join parts
+        run: |
+          cat parts/apk.part* > Orion_AI_4.0.apk
+          echo "$(cat parts/SHA256)  Orion_AI_4.0.apk" | sha256sum -c
+          ls -la Orion_AI_4.0.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: orion-4.0
+          name: Orion AI 4.0
+          prerelease: true
+          make_latest: false
+          body: |
+            Orion AI 4.0 — ovozli va matnli suhbat, 8 ta emotsiya rejimi, Gemini + Google qidiruv, o'zbekcha Vikipediya,
+            ichki oflayn ensiklopediya, yangilangan talaffuz va yangi logo.
+            Eslatma: bu versiya yangi kalit bilan imzolangan — eski Orion'ni avval o'chirib, keyin o'rnating.
+          files: Orion_AI_4.0.apk
