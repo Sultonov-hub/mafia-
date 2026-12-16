@@ -96,9 +96,12 @@ def intro(text, limit=700):
         cur.append(ls)
     if cur: paras.append(' '.join(cur))
     out = ''
+    HAT = re.compile(r"(Bu maqola[^.]{0,200}?haqida(?:dir)?\.|[^.]{0,120}boshqa ma['ʻʼ‘’]?nolari(?: uchun)?[^.]{0,160}\.|[^.]{0,80}mana bu sahifaga o['ʻʼ‘’]?ting\.|Asosiy maqola:[^.]*\.)", re.I)
     for p in paras:
-        p = re.sub(r'\(\s*[,;:\s]*\)', '', p)
-        p = re.sub(r'\(\s*[,;]\s*', '(', p)
+        p = HAT.sub('', p)
+        p = re.sub(r'\(\s*[,;:\s\u00a0\u2009]*\)', '', p)
+        p = re.sub(r'\(\s*[,;:][\s\u00a0\u2009]*', '(', p)
+        p = re.sub(r'[\s\u00a0\u2009]*[,;][\s\u00a0\u2009]*\)', ')', p)
         p = re.sub(r'\s+([,.;:])', r'\1', p)
         p = re.sub(r'\s{2,}', ' ', p).strip()
         if len(p) < 25:

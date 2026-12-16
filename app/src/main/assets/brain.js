@@ -89,7 +89,7 @@
 
   function calc(f) {
     var s = wordsToDigits(f.replace(/(\d)\s*([+\-*\/×÷])\s*(\d)/g, '$1 $2 $3'))
-      .replace(/(\d),(\d)/g, '$1.$2');
+      .replace(/(\d),(\d)/g, '$1.$2').replace(/\b(\d+(?:\.\d+)?)\s+(ga|ka|qa|ni|dan|ta|ning|da)\b/g, '$1');
     var t = s.split(' '), num = /^-?\d+(\.\d+)?$/;
     for (var i = 0; i + 2 < t.length; i++) {
       var a, b, op = null;

@@ -212,7 +212,9 @@
     t = String(t || '');
     if (root.Speech) t = root.Speech.cyrToLat(t);
     t = t.replace(/\((?:[^()]*?(?:lot\.|ingl\.|rus\.|arab\.|fors\.|yun\.|nem\.|fr\.|tojik\.|qozoq\.|qirg'iz\.|turk\.|IPA|talaffuzi)[^()]*?)\)/gi, '')
-      .replace(/\(\s*[;,]?\s*\)/g, '').replace(/\[\d+\]/g, '').replace(/\s+([,.;:])/g, '$1').replace(/\s{2,}/g, ' ').trim();
+      .replace(/Bu maqola[^.]{0,200}?haqida(?:dir)?\.\s*/gi, '').replace(/[^.]{0,120}boshqa ma['ʻʼ‘’]?nolari(?: uchun)?[^.]{0,160}\.\s*/gi, '')
+      .replace(/[^.]{0,80}mana bu sahifaga o['ʻʼ‘’]?ting\.\s*/gi, '')
+      .replace(/\(\s*[;,:]?\s*\)/g, '').replace(/\(\s*[;,:]\s*/g, '(').replace(/\s*[;,]\s*\)/g, ')').replace(/\[\d+\]/g, '').replace(/\s+([,.;:])/g, '$1').replace(/\s{2,}/g, ' ').trim();
     limit = limit || 700;
     if (t.length > limit) {
       var cut = t.slice(0, limit), dot = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '));

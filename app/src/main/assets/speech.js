@@ -118,7 +118,7 @@
     [/\bprof\./gi, 'professor'], [/\bdots\./gi, 'dotsent'], [/\bakad\./gi, 'akademik'],
     [/\bmln\.?/gi, 'million'], [/\bmlrd\.?/gi, 'milliard'], [/\btrln\.?/gi, 'trillion'], [/\bming\./gi, 'ming'],
     [/(\d)\s?km\/soat\b|(\d)\s?km\/h\b/gi, '$1$2 kilometr soatiga'], [/(\d)\s?m\/s\b/gi, '$1 metr sekundiga'],
-    [/(\d)\s?km²|(\d)\s?kv\.?\s?km\b/gi, '$1$2 kvadrat kilometr'], [/(\d)\s?m²/g, '$1 kvadrat metr'], [/(\d)\s?m³/g, '$1 kub metr'],
+    [/(\d)\s?km[²2]|(\d)\s?kv\.?\s?km\b/gi, '$1$2 kvadrat kilometr'], [/(\d)\s?m[²2]\b|(\d)\s?m²/g, '$1$2 kvadrat metr'], [/(\d)\s?m[³3]\b|(\d)\s?m³/g, '$1$2 kub metr'],
     [/(\d)\s?km\b/g, '$1 kilometr'], [/(\d)\s?sm\b/g, '$1 santimetr'], [/(\d)\s?mm\b/g, '$1 millimetr'], [/(\d)\s?m\b/g, '$1 metr'],
     [/(\d)\s?kg\b/g, '$1 kilogramm'], [/(\d)\s?mg\b/g, '$1 milligramm'], [/(\d)\s?g\b/g, '$1 gramm'], [/(\d)\s?t\b/g, '$1 tonna'],
     [/(\d)\s?ml\b/g, '$1 millilitr'], [/(\d)\s?l\b/g, '$1 litr'], [/(\d)\s?°\s?C\b/g, '$1 daraja Selsiy'], [/(\d)\s?°/g, '$1 daraja'],
@@ -211,6 +211,7 @@
     // religious words, names, abbreviations
     FAITH_RE.forEach(function (p) { s = s.replace(p[0], function (m, pre, w, end) { return pre + keepCase(w, p[1]) + String(end || '').replace(/^'/, ''); }); });
     ABBR.forEach(function (p) { s = s.replace(p[0], p[1]); });
+    s = s.replace(/\b(kilometr|metr|santimetr|millimetr|kilogramm|milligramm|gramm|tonna|litr|millilitr|foiz|dollar|rubl|evro|daraja|vatt|kilovatt)\s(ni|ga|da|dan|ning|gacha|cha)\b/g, '$1$2');
     s = s.replace(ROMAN_RE, function (m, r, w) {
       var n = roman(r); if (!n || n > 3999) return m;
       return n + '-' + w;

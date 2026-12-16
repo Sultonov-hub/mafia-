@@ -20,7 +20,8 @@ import java.util.zip.GZIPInputStream;
  * once into the app's files, and every lookup is a binary search on disk, so it costs no memory.
  */
 final class Ency {
-    private static final String ASSET = "wiki-uz.gz";
+    // the build tools store "wiki-uz.gz" unpacked as "wiki-uz"; both forms are accepted
+    private static final String ASSET = "wiki-uz", ASSET_GZ = "wiki-uz.gz";
     private final Context ctx;
     private volatile File file;
     volatile String state = "none";   // none, preparing, ready, error
@@ -33,8 +34,13 @@ final class Ency {
         state = "preparing";
         try {
             long size;
+            String name = ASSET;
+            boolean gz = false;
             try (InputStream probe = ctx.getAssets().open(ASSET)) { size = probe.available(); }
-            catch (Exception e) { state = "none"; return; }
+            catch (Exception e) {
+                try (InputStream probe = ctx.getAssets().open(ASSET_GZ)) { size = probe.available(); name = ASSET_GZ; gz = true; }
+                catch (Exception e2) { state = "none"; return; }
+            }
             File out = new File(ctx.getFilesDir(), "wiki-uz.tsv"), mark = new File(ctx.getFilesDir(), "wiki-uz.ok");
             String want = size + ":" + ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).lastUpdateTime;
             String have = "";
@@ -42,7 +48,8 @@ final class Ency {
             if (!out.exists() || !want.equals(have)) {
                 File tmp = new File(ctx.getFilesDir(), "wiki-uz.part");
                 int lines = 0;
-                try (InputStream in = new GZIPInputStream(new BufferedInputStream(ctx.getAssets().open(ASSET), 1 << 16), 1 << 16);
+                InputStream raw = new BufferedInputStream(ctx.getAssets().open(name), 1 << 16);
+                try (InputStream in = gz ? new GZIPInputStream(raw, 1 << 16) : raw;
                      FileOutputStream o = new FileOutputStream(tmp)) {
                     byte[] buf = new byte[1 << 16];
                     int n;
