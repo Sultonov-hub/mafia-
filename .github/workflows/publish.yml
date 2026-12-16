@@ -1,0 +1,26 @@
+name: Publish Orion APK 4.1
+on:
+  push:
+    branches: [orion-apk-4.1]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Join parts
+        run: |
+          cat parts/apk.part* > Orion_AI_4.1.apk
+          echo "$(cat parts/SHA256)  Orion_AI_4.1.apk" | sha256sum -c
+          ls -la Orion_AI_4.1.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: orion-4.1
+          name: Orion AI 4.1
+          prerelease: true
+          make_latest: false
+          body: |
+            Orion AI 4.1 — savolga aniq javob, har bir xarakterning o'z emotsiyasi va ovozi, PNG logo, toza bosh ekran.
+            4.0 o'rnatilgan bo'lsa, o'chirmasdan ustidan o'rnating (bir xil kalit).
+          files: Orion_AI_4.1.apk
