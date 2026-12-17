@@ -349,7 +349,7 @@
     var ch = "\nXARAKTER — butun suhbat davomida o'zgarmaydi, har bir javobda seziladi:\n" + P.prompt +
       "\nHIS-TUYG'U: har bir javobni bitta teg bilan boshla va FAQAT shu teglardan birini tanla: " + tags +
       ". Teg javob mazmuniga va xarakteringga mos bo'lsin; his-tuyg'u so'zlaringda ham bilinsin, lekin javobning aniqligini buzmasin.";
-    return SYSTEM_BASE + ch + how + when + root.Memory.prompt() + root.Learn.prompt();
+    return SYSTEM_BASE + ch + how + when + (root.Bilim ? root.Bilim.prompt() : '') + root.Memory.prompt() + root.Learn.prompt();
   }
   var Gemini = {
     base: 'https://generativelanguage.googleapis.com/v1beta/', models: null, noSearch: false, noThink: false,
@@ -428,6 +428,34 @@
     }
   };
 
+  // ================================================================ backup brain without any key (Pollinations, free, anonymous)
+  // Used when Gemini has no key or fails, so Orion still answers like an AI instead of with canned lines.
+  var Free = {
+    url: 'https://text.pollinations.ai/openai', lastAt: 0, fails: 0,
+    ask: async function (history, mode) {
+      var msgs = [{ role: 'system', content: systemText(mode) }].concat(history.slice(-12).map(function (h) {
+        return { role: h.role === 'assistant' ? 'assistant' : 'user', content: h.content };
+      }));
+      var wait = 3000 - (Date.now() - this.lastAt);
+      if (wait > 0) await new Promise(function (d) { setTimeout(d, wait); });
+      this.lastAt = Date.now();
+      for (var k = 0; k < 2; k++) {
+        var r = await Net.call('POST', this.url, { 'content-type': 'application/json' },
+          { model: 'openai', messages: msgs, temperature: 0.7, private: true, referrer: 'orion-ai' }, 60000);
+        if (r.code === 200) {
+          var t = '';
+          try { var j = JSON.parse(r.text); t = ((j.choices || [])[0] || {}).message.content || ''; } catch (e) { t = /^\s*[\[{]/.test(r.text) ? '' : r.text; }
+          t = String(t).split('\n').filter(function (l) { return !/pollinations|sponsor|\bad\b.*http/i.test(l); }).join('\n').trim();
+          if (t) { this.fails = 0; return { text: t }; }
+        }
+        if (r.code !== 429 && r.code !== 502 && r.code !== 503) { this.fails++; return { error: r }; }
+        await new Promise(function (d) { setTimeout(d, 4000); });
+      }
+      this.fails++;
+      return { error: { code: 429, text: 'band' } };
+    }
+  };
+
   // ================================================================ turning a raw online answer into a reply
   var FEEL = { cry: ['sad', 'upset'], offended: ['sad', 'irritated'], sarcastic: ['thinking', 'sceptical'], worried: ['worried', 'worried'],
     grateful: ['love', 'grateful'], calm: ['neutral', 'calm'], excited: ['excited', 'joking'], joking: ['laugh', 'joking'], tired: ['sleepy', 'tired'],
@@ -480,7 +508,8 @@
     // 1) Orion's own skills
     var r = intent(text);
     if (r) return r;
-    var smart = online && hasKey;
+    var useFree = online && S.freeBrain !== false;
+    var smart = online && (hasKey || useFree);
     // exact skills that are always right: sums, time, date
     r = root.Brain.calc(f) || (CORE.test(f) ? root.Brain.respond(text, ctx) : null);
     if (r) { r.emotion = tint(r.emotion); return r; }
@@ -503,9 +532,20 @@
         if (p.text) { p.voice = voiceOf(p.emotion); p.model = g.model; p.sources = g.sources; p.src = 'gemini'; p.story = /\b(hikoya|ertak|hadis|qissa|rivoyat|sher|doston)\b/.test(f) && p.text.length > 300; return p; }
       }
       ctx.geminiError = g.error || { code: 0, text: '' };
+    } else ctx.geminiError = null;
+    // 2b) the backup brain (no key needed)
+    if (useFree) {
+      var fz = await Free.ask(ctx.history, mode);
+      if (fz.text) {
+        var pf = parseOnline(fz.text);
+        if (pf.text) { pf.voice = voiceOf(pf.emotion); pf.src = 'free'; pf.story = /\b(hikoya|ertak|hadis|qissa|rivoyat|sher|doston)\b/.test(f) && pf.text.length > 300; return pf; }
+      }
+      ctx.freeError = fz.error || null;
+    }
+    if (ctx.geminiError || ctx.freeError) {
       var lo = root.Library.request(text, ctx, false);   // a story/poem asked for: the library's own
       if (lo) { lo.emotion = tint(lo.emotion); return lo; }
-    } else ctx.geminiError = null;
+    }
     // 3) the free online encyclopedia
     if (online && (question || topicWords(text).length <= 4)) {
       var w = await Wiki.ask(text, long);
@@ -515,6 +555,8 @@
     var topical = question || topicWords(text).length <= 2;
     var known = topical && root.Learn.find(text);
     if (known) { var kr = root.Learn.recall(known); kr.emotion = tint(kr.emotion); return kr; }
+    var bz = topical && root.Bilim && root.Bilim.find(text);
+    if (bz) { var fb = frame(bz, 'bilim'); return fb; }
     var k = topical && root.Library.know(text);
     if (k) return frame(k.text, 'library');
     var e = topical && Ency.find(text, long);
@@ -522,10 +564,11 @@
     var c = root.Library.chat(text);
     if (c) { c.emotion = tint(c.emotion); return c; }
     // 5) a friend's reply
+    if (smart) { var rp = root.Replies.respond(text, ctx); if (rp) { rp.emotion = tint(rp.emotion); return rp; } }
     if (!question) return chatty();
     return nothing(online);
   }
 
-  root.Mind = { voiceOf: voiceOf, answer: answer, Net: Net, Gemini: Gemini, Wiki: Wiki, Ency: Ency, PERSONA: PERSONA, persona: persona, tint: tint,
+  root.Mind = { Free: Free, systemText: systemText, voiceOf: voiceOf, answer: answer, Net: Net, Gemini: Gemini, Wiki: Wiki, Ency: Ency, PERSONA: PERSONA, persona: persona, tint: tint,
     intent: intent, encyKeys: encyKeys, isQuestion: isQuestion, parseOnline: parseOnline, FEEL: FEEL, cleanWiki: cleanWiki };
 })(this);

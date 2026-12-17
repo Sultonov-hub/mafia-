@@ -55,7 +55,7 @@
     font-size: 16px; line-height: 1.4; pointer-events: none; transition: opacity .4s; }
   #cap .you { color: #6d7fa8; font-size: 14px; margin-bottom: 6px; min-height: 1em; }
   #cap .me { color: #d6e6ff; min-height: 1em; }
-  #hint { position: absolute; left: 4%; right: 4%; top: 8px; text-align: center; color: #7d93bc; font-size: 13px; pointer-events: none; transition: opacity .6s; }
+  #hint { position: absolute; left: 4%; right: 4%; top: 8px; text-align: center; color: #ffb46b; font-size: 13px; pointer-events: none; transition: opacity .6s; white-space: pre-line; }
   #vbottom { flex: 0 0 auto; padding: 4px 16px 18px; }
   #status { text-align: center; font-size: 18px; margin-bottom: 4px; }
   #status .mic { color: #ff5a8a; }
@@ -146,6 +146,7 @@
   <div id="modeRow"><span style="color:var(--dim);font-size:14px">Xarakter:</span><button class="chip pbtn"><span class="pic"></span><span class="pname"></span> ▾</button></div>
   <button class="big" id="goVoice"><div class="ic">🎙</div><div><div class="t">Ovozli suhbat</div><div class="d">Gapiring — Orion eshitadi, his-tuyg'u bilan ovozda javob beradi</div></div></button>
   <button class="big" id="goText"><div class="ic">💬</div><div><div class="t">Matnli suhbat</div><div class="d">Yozing — javobni o'qing, manbalarini ko'ring, xohlasangiz eshiting</div></div></button>
+  <div id="health" style="display:none;margin-top:12px;border:1px solid #a3263a;background:rgba(163,38,58,.15);border-radius:16px;padding:12px;font-size:13.5px;line-height:1.4;white-space:pre-wrap"></div>
   <button id="keyCall">🧠 <b>Aqlli miyani yoqing.</b> Bepul Google Gemini kalitini kiritsangiz, Orion har qanday savolga Google qidiruv manbalari bilan javob beradi. Kiritish uchun bosing.</button>
 </div>
 
@@ -195,6 +196,8 @@
   <div class="row"><span>Faktlarni Google qidiruvidan tekshirish (manbalar bilan)</span><input id="gsearch" type="checkbox"></div>
   <label for="gmodel">Gemini modeli (bo'sh qoldirsangiz, o'zim tanlayman)</label>
   <input id="gmodel" type="text" placeholder="avtomatik">
+  <div class="row"><span>Zaxira AI miya (kalitsiz, Gemini ishlamasa javob beradi)</span><input id="freebrain" type="checkbox"></div>
+  <small>Zaxira miya — Pollinations bepul xizmati: kalit va ro'yxatdan o'tish kerak emas, savolingiz ularning serveriga anonim yuboriladi.</small>
   <div class="btns"><button class="alt" id="gtest">Kalitni tekshirish</button></div>
   <div class="stat" id="gtestres"></div>
 
@@ -246,7 +249,7 @@
   <div class="btns"><button class="alt" id="studio-open">🎙 Ovoz studiyasini ochish</button></div>
 
   <div class="btns" style="margin-top:28px"><button class="main" id="save">Saqlash</button></div>
-  <small style="text-align:center;margin-top:16px">Orion AI 4.2 · QMG &amp; Orion AI studio</small>
+  <small style="text-align:center;margin-top:16px">Orion AI 4.3 · QMG &amp; Orion AI studio</small>
 </div>
 
 <script src="brain.js"></script>
@@ -260,6 +263,7 @@
 <script src="library.js"></script>
 <script src="learn.js"></script>
 <script src="corpus.js"></script>
+<script src="bilim.js"></script>
 <script src="studio.js"></script>
 <script>
 'use strict';
@@ -460,7 +464,7 @@ var Face = (function () {
 
 // ---------------------------------------------------------------- settings
 var DEF = { lang: 'uz-UZ', convo: true, caps: true, gKey: '', gModel: '', gSearch: true, persona: 'mehribon', talk: 'free', adult: false,
-  gapiVoice: 'm1', gapiStyle: 'mix', textVoice: true, v40: false };
+  gapiVoice: 'm1', gapiStyle: 'mix', textVoice: true, freeBrain: true, v40: false };
 var S = (function () {
   try { var j = JSON.parse(localStorage.getItem('orion.settings') || '{}'); var o = {};
     for (var k in DEF) o[k] = j.hasOwnProperty(k) ? j[k] : DEF[k]; return o; } catch (e) { return JSON.parse(JSON.stringify(DEF)); }
@@ -636,11 +640,13 @@ var Orion = {
     if (cmd) return this.done(cmd, scr, true);
     Memory.notePhrase(text); Learn.noteWords(text);
     this.history.push({ role: 'user', content: text });
-    this.ctx.history = this.history;
+    this.ctx.history = this.history; this.ctx.geminiError = null; this.ctx.freeError = null;
     Mind.answer(text, this.ctx, scr).then(function (r) {
       if (!r || !r.text) r = { text: "Hmm, yana bir bor aytib yuboring-chi.", emotion: 'confused' };
       if ((r.src === 'gemini' || r.src === 'wiki') && r.text) Learn.saveOnline(text, r.raw || r.text, r.emotion);
-      if (self.ctx.geminiError) self.noteGemini(self.ctx.geminiError);
+      if (self.ctx.geminiError && S.gKey) self.noteGemini(self.ctx.geminiError);
+      else if (!S.gKey && r.src !== 'free' && r.src !== 'gemini' && Mind.Net.online()) self.note = "⚠ Gemini kaliti yo'q va zaxira AI javob bermadi — oddiy javob berdim. Sozlamalarda kalitni kiriting.";
+      self.lastSrc = r.src ? (SRC_NAME[r.src] || r.src) + (r.model ? ' · ' + r.model : '') : '📦 Ichki javob';
       self.done(r, scr);
     }).catch(function (e) {
       self.done({ text: "Kechirasiz, nimadir xato ketdi. Yana bir bor so'rang.", emotion: 'confused' }, scr);
@@ -674,7 +680,7 @@ var Orion = {
   say: function (r) {
     this.lastReply = r; this.mode = 'speaking';
     Face.set(r.emotion || 'neutral');
-    if (this.screen === 'voice') { this.me(r.text); this.hint(this.note || ''); this.note = ''; }
+    if (this.screen === 'voice') { this.me(r.text); this.hint((this.note ? this.note + '\n' : '') + (this.lastSrc && S.showSrc !== false ? 'Manba: ' + this.lastSrc : '')); this.note = ''; this.lastSrc = ''; }
     if (Native.gapiSpeak && Native.gapiState && Native.gapiState() === 'ready' && !this.gapiOff) return this.gapiSay(r);
     this.phoneSay(r);
   },
@@ -718,7 +724,7 @@ var Orion = {
 };
 
 // ---------------------------------------------------------------- text chat
-var SRC_NAME = { gemini: '🧠 Gemini', wiki: '📖 Vikipediya', ency: '📚 Oflayn ensiklopediya', library: '📚 Kutubxona', learned: '💡 O\'rgangan bilim' };
+var SRC_NAME = { free: '🧠 Zaxira AI', bilim: '📒 Bilim bazasi', gemini: '🧠 Gemini', wiki: '📖 Vikipediya', ency: '📚 Oflayn ensiklopediya', library: '📚 Kutubxona', learned: '💡 O\'rgangan bilim' };
 var Chat = {
   log: (function () { try { return JSON.parse(localStorage.getItem('orion.chatlog') || '[]'); } catch (e) { return []; } })(),
   save: function () { try { localStorage.setItem('orion.chatlog', JSON.stringify(this.log.slice(-120))); } catch (e) {} },
@@ -826,6 +832,8 @@ function drawHome() {
     [gs === 'ready' ? '✅' : gs === 'preparing' ? '⏳' : '⚪', "Oflayn o'zbekcha ovoz", gs === 'ready' ? 'tayyor' : gs === 'preparing' ? 'tayyorlanmoqda…' : 'telefon ovozi']
   ];
   $('keyCall').style.display = S.gKey ? 'none' : 'block';
+  var hb = $('health');
+  if (Orion.health && Orion.health.bad) { hb.style.display = 'block'; hb.textContent = Orion.health.bad; } else hb.style.display = 'none';
 }
 function drawStatus() {
   if (Orion.screen === 'voice') {
@@ -852,7 +860,7 @@ setInterval(drawStatus, 150);
 function openSettings() {
   Native.stopListen(); Native.stopSpeak(); Orion.toIdle();
   $('lang').value = S.lang; $('convo').checked = S.convo; $('caps').checked = S.caps; $('tvoice').checked = S.textVoice;
-  $('gkey').value = S.gKey; $('gmodel').value = S.gModel; $('gsearch').checked = S.gSearch !== false;
+  $('freebrain').checked = S.freeBrain !== false; $('gkey').value = S.gKey; $('gmodel').value = S.gModel; $('gsearch').checked = S.gSearch !== false;
   $('gapivoice').value = S.gapiVoice; $('gapistyle').value = S.gapiStyle; $('gtestres').textContent = '';
   drawGapi(); drawMemory(); drawKnow(); drawEar(); drawEncy(); drawRules();
   $('set').style.display = 'block'; $('set').scrollTop = 0;
@@ -862,7 +870,7 @@ function readSettings() {
   S.lang = $('lang').value; S.convo = $('convo').checked; S.caps = $('caps').checked; S.textVoice = $('tvoice').checked;
   var k = $('gkey').value.trim().replace(/\s+/g, '');
   if (k !== S.gKey) { S.gKey = k; Mind.Gemini.reset(); }
-  S.gModel = $('gmodel').value.trim(); S.gSearch = $('gsearch').checked; if (!S.gSearch) Mind.Gemini.noSearch = true; else Mind.Gemini.noSearch = false;
+  S.freeBrain = $('freebrain').checked; S.gModel = $('gmodel').value.trim(); S.gSearch = $('gsearch').checked; if (!S.gSearch) Mind.Gemini.noSearch = true; else Mind.Gemini.noSearch = false;
   S.gapiVoice = $('gapivoice').value; S.gapiStyle = $('gapistyle').value;
   saveS(); drawTop();
 }
@@ -1013,6 +1021,20 @@ window.addEventListener('resize', function () { if (Orion.screen === 'text') Cha
   st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
   st.addEventListener('click', function () { if (S.talk === 'ptt') return; Orion.tap(); });
 })();
+
+// health check of the online brain, once at start
+setTimeout(function () {
+  if (!S.gKey || !Mind.Net.online() || /[?&]shot=/.test(location.search)) return;
+  Mind.Gemini.ask([{ role: 'user', content: 'Salom! Bir so\'z bilan javob ber.' }], 'text', false).then(function (g) {
+    if (g.text) { Orion.health = { ok: g.model }; }
+    else {
+      var e = g.error || {}, msg = String(e.text || '');
+      Orion.health = { bad: "⚠ Gemini ishlamayapti: " + (e.code || 'internet') + (msg ? ' — ' + msg.replace(/\s+/g, ' ').slice(0, 220) : '') +
+        "\nShu ekranni skrinshot qilib yuboring. Hozircha zaxira AI orqali javob beraman." };
+    }
+    if (Orion.screen === 'home') drawHome();
+  });
+}, 2500);
 
 // fall asleep after two quiet minutes on the voice screen
 setInterval(function () { if (Orion.screen === 'voice' && Orion.mode === 'idle' && Date.now() - Orion.idleSince > 120000) Orion.sleep(); }, 5000);
