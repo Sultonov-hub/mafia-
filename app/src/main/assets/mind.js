@@ -381,8 +381,10 @@
       var contents = history.slice(-14).map(function (h) { return { role: h.role === 'assistant' ? 'model' : 'user', parts: [{ text: h.content }] }; });
       while (contents.length && contents[0].role !== 'user') contents.shift();
       var body = { systemInstruction: { parts: [{ text: systemText(mode) }] }, contents: contents,
-        generationConfig: { maxOutputTokens: 4096, temperature: S.persona === 'klassik' || S.persona === 'ustoz' ? 0.4 : 0.7, topP: 0.9 } };
-      if (!this.noThink) body.generationConfig.thinkingConfig = { thinkingBudget: mode === 'text' ? 1024 : 512 };   // think a little before answering: more accurate
+        generationConfig: { maxOutputTokens: 3072, temperature: S.persona === 'klassik' || S.persona === 'ustoz' ? 0.4 : 0.7, topP: 0.9 } };
+      var thinkFor = function (m) {   // Gemini 3+ takes a thinking level, 2.x a budget; keep it low so answers come fast
+        return /gemini-([3-9]|\d\d)|latest/.test(m) ? { thinkingLevel: 'low' } : { thinkingBudget: mode === 'text' ? 512 : 0 };
+      };
       var search = wantSearch && !this.noSearch;
       if (search) body.tools = [{ google_search: {} }];
       // the angry character's rough tone must not get its answers blocked
@@ -392,6 +394,7 @@
       var softened = false;
       var last = null;
       for (var i = 0; i < models.length; i++) {
+        if (!this.noThink) body.generationConfig.thinkingConfig = thinkFor(models[i]); else delete body.generationConfig.thinkingConfig;
         var r = await this.call('POST', 'models/' + models[i] + ':generateContent', body);
         if (r.code === 200) {
           try {
@@ -415,7 +418,8 @@
         }
         last = r;
         var msg = String(r.text || '');
-        if (r.code === 400 && /thinking/i.test(msg) && body.generationConfig.thinkingConfig) { this.noThink = true; delete body.generationConfig.thinkingConfig; i--; continue; }
+        if (r.code === 400 && /thinking/i.test(msg) && !this.noThink) { this.noThink = true; i--; continue; }
+        if (r.code === 0) break;   // timeout / no connection: don't wait for the next model too
         if ((r.code === 400 || r.code === 429 || r.code === 403) && body.tools && !/API_KEY_INVALID|API key not valid/i.test(msg)) {
           // this key/model can't search (or its free search quota is used up): answer from the model's own knowledge
           if (r.code !== 429) this.noSearch = true;
@@ -506,6 +510,8 @@
     var online = Net.online(), hasKey = !!S.gKey, f = flat(text), question = isQuestion(text);
     var long = mode === 'text' ? 1100 : 700;
     // 1) Orion's own skills
+    var rd = String(text).match(/(?:so['ʻ‘’`]?zma-?so['ʻ‘’`]?z|o['ʻ‘’`]?zgartirmasdan|aynan)?[^:]{0,60}?\b(?:o['ʻ‘’`]?qib ber\w*|o['ʻ‘’`]?qi|ovoz chiqarib o['ʻ‘’`]?qi\w*|takrorla\w*)\s*:\s*([\s\S]{2,})$/i);
+    if (rd) return { text: rd[1].trim(), emotion: tint('neutral'), keepWords: true, src: 'read' };
     var r = intent(text);
     if (r) return r;
     var useFree = online && S.freeBrain !== false;
@@ -524,9 +530,15 @@
       r = (question ? null : root.Brain.respond(text, ctx)) || root.Replies.respond(text, ctx);
       if (r) { r.emotion = tint(r.emotion); return r; }
     }
-    // 2) Gemini, with Google Search for facts
+    // 2) Gemini, with Google Search for facts. If it is slow, the backup brain starts meanwhile, so nobody waits 45 seconds.
+    var freeP = null;
+    function startFree() { if (!freeP && useFree) freeP = Free.ask(ctx.history, mode); return freeP; }
     if (online && hasKey) {
-      var g = await Gemini.ask(ctx.history, mode, question || NEEDS_NET.test(f));
+      var freeWon = null;
+      var g = await Promise.race([Gemini.ask(ctx.history, mode, question || NEEDS_NET.test(f)),
+        new Promise(function (d) { setTimeout(function () { d({ error: { code: 0, text: '25 soniyada javob kelmadi' } }); }, 25000); }),
+        // Gemini still silent after 9 s: the backup brain is asked, and its answer is taken as soon as it comes
+        new Promise(function (d) { setTimeout(function () { var p = startFree(); if (p) p.then(function (fz) { if (fz.text) { freeWon = fz; d({ error: { code: 0, text: 'sekin javob berdi (zaxira AI tezroq bo\'ldi)' } }); } }); }, 9000); })]);
       if (g.text) {
         var p = parseOnline(g.text);
         if (p.text) { p.voice = voiceOf(p.emotion); p.model = g.model; p.sources = g.sources; p.src = 'gemini'; p.story = /\b(hikoya|ertak|hadis|qissa|rivoyat|sher|doston)\b/.test(f) && p.text.length > 300; return p; }
@@ -535,7 +547,7 @@
     } else ctx.geminiError = null;
     // 2b) the backup brain (no key needed)
     if (useFree) {
-      var fz = await Free.ask(ctx.history, mode);
+      var fz = await Promise.race([startFree(), new Promise(function (d) { setTimeout(function () { d({ error: { code: 0, text: 'zaxira AI 30 soniyada javob bermadi' } }); }, 30000); })]);
       if (fz.text) {
         var pf = parseOnline(fz.text);
         if (pf.text) { pf.voice = voiceOf(pf.emotion); pf.src = 'free'; pf.story = /\b(hikoya|ertak|hadis|qissa|rivoyat|sher|doston)\b/.test(f) && pf.text.length > 300; return pf; }

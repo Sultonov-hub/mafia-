@@ -249,7 +249,7 @@
   <div class="btns"><button class="alt" id="studio-open">🎙 Ovoz studiyasini ochish</button></div>
 
   <div class="btns" style="margin-top:28px"><button class="main" id="save">Saqlash</button></div>
-  <small style="text-align:center;margin-top:16px">Orion AI 4.3 · QMG &amp; Orion AI studio</small>
+  <small style="text-align:center;margin-top:16px">Orion AI 4.4 · QMG &amp; Orion AI studio</small>
 </div>
 
 <script src="brain.js"></script>
@@ -724,7 +724,7 @@ var Orion = {
 };
 
 // ---------------------------------------------------------------- text chat
-var SRC_NAME = { free: '🧠 Zaxira AI', bilim: '📒 Bilim bazasi', gemini: '🧠 Gemini', wiki: '📖 Vikipediya', ency: '📚 Oflayn ensiklopediya', library: '📚 Kutubxona', learned: '💡 O\'rgangan bilim' };
+var SRC_NAME = { read: '🔊 Matnni o\'qish', free: '🧠 Zaxira AI', bilim: '📒 Bilim bazasi', gemini: '🧠 Gemini', wiki: '📖 Vikipediya', ency: '📚 Oflayn ensiklopediya', library: '📚 Kutubxona', learned: '💡 O\'rgangan bilim' };
 var Chat = {
   log: (function () { try { return JSON.parse(localStorage.getItem('orion.chatlog') || '[]'); } catch (e) { return []; } })(),
   save: function () { try { localStorage.setItem('orion.chatlog', JSON.stringify(this.log.slice(-120))); } catch (e) {} },

@@ -156,6 +156,8 @@
       return serve(ctx.libLast);
     }
     var e = english(f) || wordLookup(f); if (e) return e;
+    // a long sentence that merely mentions a song or a story is not a request for one
+    if (f.split(' ').length > 8) return null;
     for (var i = 0; i < REQ.length; i++) {
       if (!REQ[i][1].test(f)) continue;
       var cat = REQ[i][0];

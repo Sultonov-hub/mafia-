@@ -47,7 +47,7 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: orion-v${{ github.run_number }}
-          name: Orion AI 4.3 build ${{ github.run_number }}
+          name: Orion AI 4.4 build ${{ github.run_number }}
           prerelease: true
           make_latest: false
           files: |
