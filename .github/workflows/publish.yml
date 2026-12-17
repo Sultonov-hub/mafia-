@@ -1,0 +1,26 @@
+name: Publish Orion APK 4.3
+on:
+  push:
+    branches: [orion-apk-4.3]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Join parts
+        run: |
+          cat parts/apk.part* > Orion_AI_4.3.apk
+          echo "$(cat parts/SHA256)  Orion_AI_4.3.apk" | sha256sum -c
+          ls -la Orion_AI_4.3.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: orion-4.3
+          name: Orion AI 4.3
+          prerelease: true
+          make_latest: false
+          body: |
+            Orion AI 4.3 — kalitsiz zaxira AI miya, egangning bilim bazasi va nutq qoidalari, javob manbasi ko'rinadi, Gemini holati tekshiriladi.
+            Oldingi 4.x ustidan o'rnating (bir xil kalit).
+          files: Orion_AI_4.3.apk
