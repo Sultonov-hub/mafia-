@@ -184,6 +184,41 @@
   }
 
   // ---------------------------------------------------------------- the whole pipeline
+  // TUTUQ BELGISI (ʼ). The voice has no glottal-stop sound of its own, so the word is respelled the way it is said:
+  //   after a vowel the vowel is long:      maʼno -> maano, taʼlim -> taalim, sheʼr -> sheer, maʼlumot -> maalumot
+  //   after a consonant the word is split:  sanʼat -> san-at, masʼul -> mas-ul, qatʼiy -> qat-iy, Qurʼon -> Qur-on
+  // o' and g' are letters, not the tutuq belgisi, and stay as they are. Style 'asl' keeps the apostrophe (old behaviour).
+  var tutuqStyle = 'yangi';
+  try { tutuqStyle = localStorage.getItem('orion.tutuq') || 'yangi'; } catch (e) {}
+  function setTutuq(st) { tutuqStyle = st; try { localStorage.setItem('orion.tutuq', st); } catch (e) {} }
+  function tutuq(s) {
+    if (tutuqStyle === 'asl') return s;
+    return s.replace(/([A-Za-z])'([A-Za-z])/g, function (m, a, b, off, all) {
+      if (/[OoGg]/.test(a)) {                       // o' / g' : a letter, unless it is plainly a tutuq after the vowel o (mo'jiza is oʻ anyway)
+        return m;
+      }
+      if (/[aeiuAEIU]/.test(a)) return tutuqStyle === 'ajrat' ? a + '-' + b : a + a.toLowerCase() + b;
+      return a + '-' + b;
+    });
+  }
+
+  // a long answer is spoken sentence by sentence: the voice model ends early on long texts, so every piece is short
+  function chunks(text) {
+    var parts = String(text || '').match(/[^.!?]+(?:[.!?]+|$)/g) || [];
+    var out = [], cur = '';
+    parts.forEach(function (p) {
+      p = p.trim(); if (!p) return;
+      while (p.length > 200) {                     // a very long sentence: cut at a comma
+        var cut = p.lastIndexOf(', ', 190); if (cut < 60) cut = p.lastIndexOf(' ', 190); if (cut < 40) cut = 190;
+        if (cur) { out.push(cur); cur = ''; }
+        out.push(p.slice(0, cut + 1).trim()); p = p.slice(cut + 1).trim();
+      }
+      if ((cur + ' ' + p).length <= 160) cur = (cur ? cur + ' ' : '') + p; else { if (cur) out.push(cur); cur = p; }
+    });
+    if (cur) out.push(cur);
+    return out.filter(function (c) { return /[A-Za-z0-9]/.test(c); });
+  }
+
   var TAG = { laugh: '⁣L⁣', sigh: '⁣S⁣', pause: '⁣P⁣', breath: '⁣B⁣' };
   function prepare(text, emotion) {
     var s = String(text || '');
@@ -249,6 +284,7 @@
       .replace(/[^!',\-./0-9?A-Za-z\s\[\]]/g, ' ')
       .replace(/(\[(?!laugh\]|sigh\]|pause\]|breath\])[^\]]*\])/g, ' ')
       .replace(/\s*,\s*(,\s*)+/g, ', ').replace(/([.!?])\s*,/g, '$1').replace(/,\s*([.!?])/g, '$1').replace(/^\s*[,.]\s*/, '');
+    s = tutuq(s);
     return s.replace(/\s+([.,!?;:])/g, '$1').replace(/([.,!?;:])(?=[^\s.,!?;:\]])/g, '$1 ').replace(/\s{2,}/g, ' ').replace(/^[\s,.]+/, '').trim();
   }
 
@@ -269,6 +305,6 @@
     return null;
   }
 
-  var Speech = { prepare: prepare, cyrToLat: cyrToLat, command: command, addRule: addRule, removeRule: removeRule, rules: listRules };
+  var Speech = { chunks: chunks, setTutuq: setTutuq, tutuqStyle: function () { return tutuqStyle; }, prepare: prepare, cyrToLat: cyrToLat, command: command, addRule: addRule, removeRule: removeRule, rules: listRules };
   if (typeof module !== 'undefined' && module.exports) module.exports = Speech; else root.Speech = Speech;
 })(this);

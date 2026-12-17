@@ -190,10 +190,18 @@
   <h2>Orion sozlamalari</h2>
 
   <h3>🧠 Orion AI miyasi</h3>
-  <label for="gkey">Orion AI kaliti (API) — ilovada umumiy kalit bo'lsa, bo'sh qoldiring</label>
+  <label for="gkey">Orion AI kaliti (API) — istalgan zamonaviy kalit: AQ., AIza, sk-, sk-ant-, sk-or-, gsk_, xai-</label>
   <input id="gkey" type="password" placeholder="AIza..." autocomplete="off">
   <small>aistudio.google.com → «Get API key» → «Create API key». Kalit bepul. Kalit bo'lsa, Orion har qanday savolga javob beradi; ovozda esa doim Orionning oflayn o'zbekcha ovozi gapiradi.</small>
-  <div class="row"><span>Faktlarni Google qidiruvidan tekshirish (manbalar bilan)</span><input id="gsearch" type="checkbox"></div>
+  <label for="provider">Kalit qaysi xizmatniki</label>
+  <select id="provider">
+    <option value="auto">Avtomatik aniqlash (tavsiya)</option><option value="google">Google AI Studio (AQ. / AIza)</option>
+    <option value="openai">OpenAI (sk-)</option><option value="anthropic">Anthropic (sk-ant-)</option><option value="openrouter">OpenRouter (sk-or-)</option>
+    <option value="groq">Groq (gsk_)</option><option value="deepseek">DeepSeek</option><option value="mistral">Mistral</option><option value="xai">xAI (xai-)</option>
+    <option value="custom">Boshqa (OpenAI'ga mos manzil)</option>
+  </select>
+  <input id="custombase" type="text" placeholder="https://.../v1 (faqat «Boshqa» uchun)" style="margin-top:8px">
+  <div class="row"><span>Faktlarni internet qidiruvidan tekshirish (manbalar bilan)</span><input id="gsearch" type="checkbox"></div>
   <label for="gmodel">Model (bo'sh qoldirsangiz, eng yangisini o'zim tanlayman)</label>
   <input id="gmodel" type="text" placeholder="avtomatik">
   <div class="row"><span>Zaxira miya (kalitsiz, asosiy miya ishlamasa javob beradi)</span><input id="freebrain" type="checkbox"></div>
@@ -216,7 +224,13 @@
     <option value="host">Doim hikoyachi — xotirjam boshlovchi ohangi</option>
   </select>
   <small>Ovoz telefonning o'zida yaratiladi: internet, kalit va kredit kerak emas, cheklovsiz. Raqamlar, sanalar, qisqartmalar, diniy so'zlar va kirill harflari to'g'ri o'qiladi. Ovoz modeli: Gapiring v2 — islomov, CC BY 4.0.</small>
-  <div class="btns"><button class="alt" id="test">🔊 Ovozni sinash</button></div>
+  <label for="tutuq">Tutuq belgisi (ʼ) qanday aytilsin</label>
+  <select id="tutuq">
+    <option value="yangi">Tabiiy — maʼno: «maano», sanʼat: «san-at» (tavsiya)</option>
+    <option value="ajrat">Ajratib — maʼno: «ma-no», sanʼat: «san-at»</option>
+    <option value="asl">Belgi bilan — eski usul</option>
+  </select>
+  <div class="btns"><button class="alt" id="test">🔊 Ovozni sinash</button><button class="alt" id="ttest">🔊 Tutuqni sinash</button></div>
 
   <h3>🗣 Talaffuz lug'ati</h3>
   <small>Orion biror so'zni noto'g'ri aytsa, uni qanday aytilishini yozing. Ovoz bilan ham bo'ladi: «Talaffuz: X emas, Y».</small>
@@ -249,7 +263,7 @@
   <div class="btns"><button class="alt" id="studio-open">🎙 Ovoz studiyasini ochish</button></div>
 
   <div class="btns" style="margin-top:28px"><button class="main" id="save">Saqlash</button></div>
-  <small style="text-align:center;margin-top:16px">Orion AI 4.5 · QMG &amp; Orion AI studio</small>
+  <small style="text-align:center;margin-top:16px">Orion AI 4.6 · QMG &amp; Orion AI studio</small>
 </div>
 
 <script src="brain.js"></script>
@@ -464,7 +478,7 @@ var Face = (function () {
 
 // ---------------------------------------------------------------- settings
 var DEF = { lang: 'uz-UZ', convo: true, caps: true, gKey: '', gModel: '', gSearch: true, persona: 'mehribon', talk: 'free', adult: false,
-  gapiVoice: 'm1', gapiStyle: 'mix', textVoice: true, freeBrain: true, v40: false };
+  gapiVoice: 'm1', gapiStyle: 'mix', textVoice: true, freeBrain: true, provider: 'auto', customBase: '', v40: false };
 var S = (function () {
   try { var j = JSON.parse(localStorage.getItem('orion.settings') || '{}'); var o = {};
     for (var k in DEF) o[k] = j.hasOwnProperty(k) ? j[k] : DEF[k]; return o; } catch (e) { return JSON.parse(JSON.stringify(DEF)); }
@@ -490,6 +504,8 @@ function voiceFor(r, text) {
   return Mind.voiceOf(r.emotion);
 }
 
+function stopVoice() { if (window.Orion) Orion.gq = []; Native.stopSpeak(); }
+
 // ---------------------------------------------------------------- Orion
 var Orion = {
   screen: 'home', mode: 'idle', convo: false, misses: 0, history: Memory.getHistory(), ctx: {}, lastReply: null, idleSince: Date.now(),
@@ -503,7 +519,7 @@ var Orion = {
   show: function (name) {
     var self = this;
     ['home', 'voice', 'text'].forEach(function (n) { $(n).classList.toggle('on', n === name); });
-    if (this.screen !== name) { try { Native.stopListen(); Native.stopSpeak(); } catch (e) {} this.mode = 'idle'; this.convo = false; Face.bars('none'); }
+    if (this.screen !== name) { try { Native.stopListen(); stopVoice(); } catch (e) {} this.mode = 'idle'; this.convo = false; Face.bars('none'); }
     this.screen = name;
     try { Native.setTextMode(name === 'text' || name === 'home'); } catch (e) {}
     if (name === 'voice') { Face.mount($('vstage')); Face.set('neutral'); this.greet(); }
@@ -542,7 +558,7 @@ var Orion = {
   holdStart: function () {
     if (this.mode === 'thinking') return;
     if (this.mode === 'sleeping') { this.mode = 'idle'; Face.set('surprised'); }
-    if (this.mode === 'speaking') Native.stopSpeak();
+    if (this.mode === 'speaking') stopVoice();
     this.holding = true; this.convo = false; this.misses = 0; this.listen();
   },
   holdEnd: function () {
@@ -552,13 +568,13 @@ var Orion = {
   },
   end: function () {
     this.holding = false; this.convo = false; this.ctx.pending = null;
-    try { Native.stopListen(); } catch (e) {} try { Native.stopSpeak(); } catch (e) {}
+    try { Native.stopListen(); } catch (e) {} try { stopVoice(); } catch (e) {}
     this.you(''); this.me(''); this.toIdle(); Face.set('sleepy'); this.hint("Suhbat tugadi.");
     var self = this; setTimeout(function () { if (self.mode === 'idle') { Face.set('neutral'); self.hint(''); } }, 2500);
   },
   setPersona: function (id) {
     S.persona = id; saveS(); drawTop(); $('pmenu').style.display = 'none';
-    try { Native.stopListen(); Native.stopSpeak(); } catch (e) {}
+    try { Native.stopListen(); stopVoice(); } catch (e) {}
     this.convo = false; this.mode = 'idle';
     var P = persona(), r = { text: pick(P.hello), emotion: Mind.tint(P.emo), keepWords: true };
     if (this.screen === 'text') { Chat.add('or', r); if (S.textVoice) this.say(r); else Face.set(r.emotion); }
@@ -611,7 +627,8 @@ var Orion = {
   onSpeakStart: function () { if (window.Studio && Studio.isOpen) return; Face.bars('speak'); },
   onSpeakEnd: function () {
     if (window.Studio && Studio.isOpen) { Studio.onPlayEnd(); return; }
-    if (this.mode !== 'speaking') return;
+    if (this.mode !== 'speaking') { this.gq = []; return; }
+    if (this.gq && this.gq.length && this.gapiNext()) return;     // the next sentence
     Face.bars('none');
     var r = this.lastReply || {}, self = this;
     if (this.screen === 'text') { this.toIdle(); Face.set(r.emotion || 'neutral'); return; }
@@ -688,7 +705,16 @@ var Orion = {
     if (!text) { this.onSpeakEnd(); return; }
     var v = voiceFor(r, text);
     Face.bars('none');
-    Native.gapiSpeak(text, S.gapiVoice || 'm1', v[0], v[1]);
+    // sentence by sentence: short pieces keep the voice clear to the end
+    this.gq = Speech.chunks(text); this.gv = v;
+    if (!this.gq.length) this.gq = [text];
+    this.gapiNext();
+  },
+  gapiNext: function () {
+    var c = this.gq && this.gq.shift();
+    if (!c) return false;
+    Native.gapiSpeak(c, S.gapiVoice || 'm1', this.gv[0], this.gv[1]);
+    return true;
   },
   phoneSay: function (r) {
     var V = { neutral: [1, 1], happy: [1.15, 1.06], laugh: [1.25, 1.1], sad: [.82, .86], angry: [.9, 1.12], surprised: [1.3, 1.05], love: [1.12, .94], sleepy: [.8, .78] };
@@ -696,7 +722,7 @@ var Orion = {
     Face.bars('speak');
     Native.speak(Brain.speechText(r, 'tr').replace(/\[(laugh|sigh|pause|breath)\]/g, ''), 1.1 * v[0], v[1]);
   },
-  sayAgain: function (r) { try { Native.stopSpeak(); } catch (e) {} this.say(r); },
+  sayAgain: function (r) { try { stopVoice(); } catch (e) {} this.say(r); },
 
   greet: function () {
     if (this.greeted || /[?&]shot=/.test(location.search)) return;
@@ -716,7 +742,7 @@ var Orion = {
   tap: function () {
     if (this.mode === 'sleeping') return this.wake();
     if (this.mode === 'thinking') return;
-    if (this.mode === 'speaking') { Native.stopSpeak(); this.convo = S.convo; this.misses = 0; return this.listen(); }
+    if (this.mode === 'speaking') { stopVoice(); this.convo = S.convo; this.misses = 0; return this.listen(); }
     if (this.mode === 'listening') { Native.stopListen(); return this.toIdle(); }
     this.convo = S.convo; this.misses = 0; this.listen();
   }
@@ -793,7 +819,7 @@ var Chat = {
     var t = String(q == null ? $('inp').value : q).trim();
     if (!t || Orion.busy) return;
     $('inp').value = ''; autoGrow();
-    if (Orion.mode === 'speaking') Native.stopSpeak();
+    if (Orion.mode === 'speaking') stopVoice();
     if (Orion.mode === 'listening') Native.stopListen();
     Orion.ask(t);
   }
@@ -860,9 +886,9 @@ setInterval(drawStatus, 150);
 
 // ---------------------------------------------------------------- settings
 function openSettings() {
-  Native.stopListen(); Native.stopSpeak(); Orion.toIdle();
+  Native.stopListen(); stopVoice(); Orion.toIdle();
   $('lang').value = S.lang; $('convo').checked = S.convo; $('caps').checked = S.caps; $('tvoice').checked = S.textVoice;
-  $('freebrain').checked = S.freeBrain !== false; $('gkey').value = S.gKey; $('gmodel').value = S.gModel; $('gsearch').checked = S.gSearch !== false;
+  $('tutuq').value = Speech.tutuqStyle(); $('provider').value = S.provider || 'auto'; $('custombase').value = S.customBase || ''; $('freebrain').checked = S.freeBrain !== false; $('gkey').value = S.gKey; $('gmodel').value = S.gModel; $('gsearch').checked = S.gSearch !== false;
   $('gapivoice').value = S.gapiVoice; $('gapistyle').value = S.gapiStyle; $('gtestres').textContent = '';
   drawGapi(); drawMemory(); drawKnow(); drawEar(); drawEncy(); drawRules();
   $('set').style.display = 'block'; $('set').scrollTop = 0;
@@ -871,8 +897,9 @@ function closeSettings() { readSettings(); $('set').style.display = 'none'; if (
 function readSettings() {
   S.lang = $('lang').value; S.convo = $('convo').checked; S.caps = $('caps').checked; S.textVoice = $('tvoice').checked;
   var k = $('gkey').value.trim().replace(/\s+/g, '');
-  if (k !== S.gKey) { S.gKey = k; Mind.Gemini.reset(); }
-  S.freeBrain = $('freebrain').checked; S.gModel = $('gmodel').value.trim(); S.gSearch = $('gsearch').checked; if (!S.gSearch) Mind.Gemini.noSearch = true; else Mind.Gemini.noSearch = false;
+  if (k !== S.gKey) { S.gKey = k; Mind.Brainy.reset(); }
+  Speech.setTutuq($('tutuq').value);
+  if ($('provider').value !== (S.provider || 'auto') || $('custombase').value.trim() !== (S.customBase || '')) { S.provider = $('provider').value; S.customBase = $('custombase').value.trim(); Mind.Brainy.reset(); } S.freeBrain = $('freebrain').checked; S.gModel = $('gmodel').value.trim(); S.gSearch = $('gsearch').checked; if (!S.gSearch) Mind.Gemini.noSearch = true; else Mind.Gemini.noSearch = false;
   S.gapiVoice = $('gapivoice').value; S.gapiStyle = $('gapistyle').value;
   saveS(); drawTop();
 }
@@ -934,8 +961,8 @@ $('gtest').addEventListener('click', function () {
   readSettings();
   if (!Mind.apiKey()) { $('gtestres').textContent = "Avval kalitni kiriting."; return; }
   $('gtestres').textContent = "Tekshirilmoqda...";
-  Mind.Gemini.reset();
-  Mind.Gemini.pickModels().then(function (m) {
+  Mind.Brainy.reset();
+  Mind.Brainy.pickModels().then(function (m) {
     if (m.error) {
       var e = m.error, msg = String(e.text || '');
       $('gtestres').textContent = /API_KEY_INVALID|API key not valid/i.test(msg) || e.code === 400 || e.code === 403 ? "❌ Kalit noto'g'ri. aistudio.google.com dan yangi kalit oling."
@@ -943,7 +970,7 @@ $('gtest').addEventListener('click', function () {
       return;
     }
     $('gtestres').textContent = "Modellar: " + m.join(', ') + ". Savol berib ko'ryapman...";
-    Mind.Gemini.ask([{ role: 'user', content: "Toshkent qachon O'zbekiston poytaxti bo'lgan? Ikki gapda javob ber." }], 'text', true).then(function (g) {
+    Mind.Brainy.ask([{ role: 'user', content: "Toshkent qachon O'zbekiston poytaxti bo'lgan? Ikki gapda javob ber." }], 'text', true).then(function (g) {
       if (g.text) $('gtestres').textContent = "✅ Orion AI ishlayapti!" + (g.sources && g.sources.length ? " · internet qidiruvi ✓" : '') + "\nJavob: " + Mind.parseOnline(g.text).text.slice(0, 220);
       else $('gtestres').textContent = "❌ Modellar ro'yxati keldi, lekin javob kelmadi: " + ((g.error && (g.error.code + ' ' + String(g.error.text || '').slice(0, 200))) || "noma'lum");
     });
@@ -969,7 +996,6 @@ $('save').addEventListener('click', function () {
   closeSettings();
   if (Orion.screen === 'home') return;
   var r = !Mind.apiKey() ? { text: "Saqlandi. Hozircha zaxira miya, Vikipediya va o'z bilimlarim bilan javob beraman.", emotion: 'thinking' }
-    : S.gKey && !/^AIza/.test(S.gKey) ? { text: "Saqlandi. Lekin kalit odatda AIza bilan boshlanadi, tekshirib ko'ring.", emotion: 'confused' }
     : { text: "Saqlandi!", emotion: 'happy' };
   if (Orion.screen === 'text') Chat.add('or', r);
   Orion.say(r);
@@ -979,6 +1005,11 @@ $('test').addEventListener('click', function () {
   Orion.sayAgain({ text: "Assalomu alaykum! Men Orionman. Payg'ambarimiz sollallohu alayhi vasallam aytganlar: ilm izlash har bir musulmonga farzdir. Ha-ha, ovozim sizga yoqdimi?", emotion: 'happy' });
 });
 $('setClose').addEventListener('click', closeSettings);
+$('ttest').addEventListener('click', function () {
+  Speech.setTutuq($('tutuq').value);
+  if ($('provider').value !== (S.provider || 'auto') || $('custombase').value.trim() !== (S.customBase || '')) { S.provider = $('provider').value; S.customBase = $('custombase').value.trim(); Mind.Brainy.reset(); }
+  Orion.sayAgain({ text: "Maʼno, taʼlim, eʼlon, sanʼat, masʼul, qatʼiy, sheʼr, maʼlumot. Bu soʻzlar endi toʻgʻri eshitilyaptimi?", emotion: 'neutral' });
+});
 
 // ---------------------------------------------------------------- buttons
 Array.prototype.forEach.call(document.querySelectorAll('.pbtn'), function (b) {
@@ -997,7 +1028,7 @@ $('tfree').addEventListener('click', function () { S.talk = 'free'; saveS(); dra
 $('tptt').addEventListener('click', function () { S.talk = 'ptt'; saveS(); drawTop(); if (Orion.mode === 'listening') { Native.stopListen(); Orion.toIdle(); } Orion.convo = false; });
 $('bcaps').addEventListener('click', function () { S.caps = !S.caps; saveS(); drawTop(); });
 $('bend').addEventListener('click', function () { Orion.end(); });
-$('tspk').addEventListener('click', function () { S.textVoice = !S.textVoice; saveS(); drawTop(); if (!S.textVoice && Orion.mode === 'speaking') { Native.stopSpeak(); Orion.toIdle(); } });
+$('tspk').addEventListener('click', function () { S.textVoice = !S.textVoice; saveS(); drawTop(); if (!S.textVoice && Orion.mode === 'speaking') { stopVoice(); Orion.toIdle(); } });
 $('send').addEventListener('click', function () { Chat.send(); });
 $('inp').addEventListener('input', autoGrow);
 $('inp').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); Chat.send(); } });
@@ -1005,10 +1036,10 @@ $('inp').addEventListener('focus', function () { Chat.scroll(); });
 $('tmic').addEventListener('click', function () {
   if (Orion.mode === 'listening') { Native.stopListen(); $('tmic').classList.remove('on'); Orion.toIdle(); return; }
   if (Orion.busy) return;
-  if (Orion.mode === 'speaking') Native.stopSpeak();
+  if (Orion.mode === 'speaking') stopVoice();
   Orion.holding = false; Orion.listen();
 });
-$('tface').addEventListener('click', function () { if (Orion.mode === 'speaking') { Native.stopSpeak(); Orion.toIdle(); } });
+$('tface').addEventListener('click', function () { if (Orion.mode === 'speaking') { stopVoice(); Orion.toIdle(); } });
 window.addEventListener('resize', function () { if (Orion.screen === 'text') Chat.scroll(); });
 
 // the voice face: tap to talk, or hold to talk in push-to-talk mode
@@ -1027,7 +1058,7 @@ window.addEventListener('resize', function () { if (Orion.screen === 'text') Cha
 // health check of the online brain, once at start
 setTimeout(function () {
   if (!Mind.apiKey() || !Mind.Net.online() || /[?&]shot=/.test(location.search)) return;
-  Mind.Gemini.ask([{ role: 'user', content: 'Salom! Bir so\'z bilan javob ber.' }], 'text', false).then(function (g) {
+  Mind.Brainy.ask([{ role: 'user', content: 'Salom! Bir so\'z bilan javob ber.' }], 'text', false).then(function (g) {
     if (g.text) { Orion.health = { ok: g.model }; }
     else {
       var e = g.error || {}, msg = String(e.text || '');

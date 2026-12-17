@@ -373,17 +373,101 @@
     if (builtIn === null) { try { builtIn = (root.Native.builtinKey ? root.Native.builtinKey() : '') || ''; } catch (e) { builtIn = ''; } }
     return builtIn;
   }
+  // ---- which service a key belongs to (or the one chosen in the settings)
+  var PROVIDERS = {
+    google: { name: 'Google' },
+    openai: { base: 'https://api.openai.com/v1', pref: [/^gpt-5(\.\d)?-mini$/, /^gpt-5.*mini/, /^gpt-4\.1-mini$/, /^gpt-4o-mini$/, /^gpt-5/, /^gpt-4/] },
+    anthropic: { base: 'https://api.anthropic.com/v1', pref: [/sonnet/, /haiku/, /opus/] },
+    openrouter: { base: 'https://openrouter.ai/api/v1', fixed: 'openrouter/auto' },
+    groq: { base: 'https://api.groq.com/openai/v1', pref: [/llama-3\.3-70b/, /llama.*70b/, /gpt-oss-120b/, /qwen/, /llama/] },
+    deepseek: { base: 'https://api.deepseek.com/v1', fixed: 'deepseek-chat' },
+    mistral: { base: 'https://api.mistral.ai/v1', fixed: 'mistral-medium-latest' },
+    xai: { base: 'https://api.x.ai/v1', pref: [/grok-\d.*mini/, /grok-\d/, /grok/] },
+    custom: {}
+  };
+  function provider() {
+    var k = apiKey(), chosen = (root.S && S.provider) || 'auto';
+    if (chosen !== 'auto' && PROVIDERS[chosen]) return chosen;
+    if (/^AIza|^AQ\./.test(k)) return 'google';
+    if (/^sk-ant-/.test(k)) return 'anthropic';
+    if (/^sk-or-/.test(k)) return 'openrouter';
+    if (/^gsk_/.test(k)) return 'groq';
+    if (/^xai-/.test(k)) return 'xai';
+    if (/^sk-/.test(k)) return 'openai';
+    return 'google';
+  }
+  var BAD_MODEL = /(audio|realtime|tts|transcribe|whisper|embed|image|dall|vision|moderation|search|guard|instruct|codex|o1|o3-pro|computer|nano)/i;
+  var Universal = {
+    models: null,
+    reset: function () { this.models = null; },
+    base: function (pv) { return pv === 'custom' ? String(S.customBase || '').replace(/\/+$/, '') : PROVIDERS[pv].base; },
+    pick: async function (pv) {
+      if (S.gModel) return S.gModel;
+      var P = PROVIDERS[pv];
+      if (P.fixed) return P.fixed;
+      if (this.models && this.models[pv]) return this.models[pv];
+      var h = pv === 'anthropic' ? { 'x-api-key': apiKey(), 'anthropic-version': '2023-06-01' } : { 'Authorization': 'Bearer ' + apiKey() };
+      var r = await Net.call('GET', this.base(pv) + '/models', h, '', 20000);
+      if (r.code !== 200) return { error: r };
+      var ids = []; try { ids = (JSON.parse(r.text).data || []).map(function (m) { return m.id; }); } catch (e) {}
+      ids = ids.filter(function (id) { return !BAD_MODEL.test(id); });
+      var best = null;
+      (P.pref || []).some(function (re) { var hit = ids.filter(function (id) { return re.test(id); }).sort().reverse()[0]; if (hit) best = hit; return !!hit; });
+      best = best || ids[0];
+      if (!best) return { error: { code: 404, text: 'model topilmadi' } };
+      this.models = this.models || {}; this.models[pv] = best;
+      return best;
+    },
+    ask: async function (history, mode) {
+      var pv = provider(), model = await this.pick(pv);
+      if (model && model.error) return { error: model.error };
+      var sys = systemText(mode), hist = history.slice(-30).map(function (h) { return { role: h.role === 'assistant' ? 'assistant' : 'user', content: h.content }; });
+      while (hist.length && hist[0].role !== 'user') hist.shift();
+      var temp = S.persona === 'klassik' || S.persona === 'ustoz' ? 0.4 : S.persona === 'jahldor' ? 0.85 : 0.7, r;
+      if (pv === 'anthropic') {
+        r = await Net.call('POST', this.base(pv) + '/messages', { 'x-api-key': apiKey(), 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+          { model: model, system: sys, messages: hist, max_tokens: 3000, temperature: temp }, 60000);
+        if (r.code === 200) {
+          try { var j = JSON.parse(r.text); var t = (j.content || []).filter(function (c) { return c.type === 'text'; }).map(function (c) { return c.text; }).join('').trim(); if (t) return { text: t, model: model }; } catch (e) {}
+        }
+      } else {
+        r = await Net.call('POST', this.base(pv) + '/chat/completions', { 'Authorization': 'Bearer ' + apiKey(), 'content-type': 'application/json' },
+          { model: model, messages: [{ role: 'system', content: sys }].concat(hist), max_tokens: 3000, temperature: temp }, 60000);
+        if (r.code === 200) {
+          try { var j2 = JSON.parse(r.text); var t2 = (((j2.choices || [])[0] || {}).message || {}).content || ''; if (t2) return { text: String(t2).trim(), model: model }; } catch (e) {}
+        }
+      }
+      if (r.code === 404) this.reset();
+      return { error: r.code === 200 ? { code: 200, text: "javob bo'sh" } : r };
+    }
+  };
+  // one door for every service
+  var Brainy = {
+    ask: function (history, mode, wantSearch) { return provider() === 'google' ? Gemini.ask(history, mode, wantSearch) : Universal.ask(history, mode); },
+    reset: function () { Gemini.reset(); Universal.reset(); },
+    pickModels: function () { return provider() === 'google' ? Gemini.pickModels() : Universal.pick(provider()).then(function (m) { return m && m.error ? m : [m]; }); }
+  };
+
   var Gemini = {
     base: 'https://generativelanguage.googleapis.com/v1beta/', models: null, noSearch: false, noThink: false,
-    reset: function () { this.models = null; this.noSearch = false; },
+    reset: function () { this.models = null; this.noSearch = false; this.viaQuery = false; },
     call: function (method, path, body) {
+      if (this.viaQuery) return Net.call(method, this.base + path + (path.indexOf('?') < 0 ? '?' : '&') + 'key=' + encodeURIComponent(apiKey()), { 'content-type': 'application/json' }, body || '', 55000);
       return Net.call(method, this.base + path, { 'x-goog-api-key': apiKey(), 'content-type': 'application/json' }, body || '', 55000);
     },
     pickModels: async function () {
       if (S.gModel) return [S.gModel.replace(/^models\//, '')];
       if (this.models && this.models.length) return this.models;
       var r = await this.call('GET', 'models?pageSize=200');
-      if (r.code !== 200) return { error: r };
+      if (r.code === 401 || r.code === 403 || r.code === 400) {
+        var r2 = await Net.call('GET', this.base + 'models?pageSize=200&key=' + encodeURIComponent(apiKey()), {}, '', 30000);
+        if (r2.code === 200) { this.viaQuery = true; r = r2; }
+      }
+      if (r.code !== 200) {
+        if (r.code === 0) return { error: r };
+        this.models = ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];   // the listing is refused: try the known names
+        return this.models;
+      }
       var list = []; try { list = JSON.parse(r.text).models || []; } catch (e) {}
       var names = list.filter(function (m) {
         return (m.supportedGenerationMethods || []).indexOf('generateContent') >= 0 && /gemini/.test(m.name) && /flash/.test(m.name) &&
@@ -557,7 +641,7 @@
     function startFree() { if (!freeP && useFree) freeP = Free.ask(ctx.history, mode); return freeP; }
     if (online && hasKey) {
       var freeWon = null;
-      var g = await Promise.race([Gemini.ask(ctx.history, mode, question || NEEDS_NET.test(f)),
+      var g = await Promise.race([Brainy.ask(ctx.history, mode, question || NEEDS_NET.test(f)),
         new Promise(function (d) { setTimeout(function () { d({ error: { code: 0, text: '25 soniyada javob kelmadi' } }); }, 25000); }),
         // Gemini still silent after 9 s: the backup brain is asked, and its answer is taken as soon as it comes
         new Promise(function (d) { setTimeout(function () { var p = startFree(); if (p) p.then(function (fz) { if (fz.text) { freeWon = fz; d({ error: { code: 0, text: 'sekin javob berdi (zaxira AI tezroq bo\'ldi)' } }); } }); }, 9000); })]);
@@ -603,6 +687,6 @@
     return nothing(online);
   }
 
-  root.Mind = { apiKey: apiKey, Free: Free, systemText: systemText, voiceOf: voiceOf, answer: answer, Net: Net, Gemini: Gemini, Wiki: Wiki, Ency: Ency, PERSONA: PERSONA, persona: persona, tint: tint,
+  root.Mind = { Brainy: Brainy, provider: provider, apiKey: apiKey, Free: Free, systemText: systemText, voiceOf: voiceOf, answer: answer, Net: Net, Gemini: Gemini, Wiki: Wiki, Ency: Ency, PERSONA: PERSONA, persona: persona, tint: tint,
     intent: intent, encyKeys: encyKeys, isQuestion: isQuestion, parseOnline: parseOnline, FEEL: FEEL, cleanWiki: cleanWiki };
 })(this);
