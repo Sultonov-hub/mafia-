@@ -120,8 +120,8 @@
     var p = '';
     if (M.name) p += "\nEgangning ismi: " + M.name + ". Unga ba'zan ismi bilan murojaat qil.";
     if (M.facts.length) {
-      p += "\nEgang haqida eslab qolganlaring (kerak bo'lsa foydalan, har javobda takrorlama):\n- " +
-        M.facts.slice(-40).map(function (f) { return f.t; }).join('\n- ');
+      p += "\nEgang haqida ESLAB QOLGANLARING (bular haqiqat; kerak bo'lsa tabiiy foydalan, egang so'rasa aniq ayt, har javobda takrorlama):\n- " +
+        M.facts.slice(-150).map(function (f) { return f.t; }).join('\n- ');
     }
     if (M.fixes.length) {
       p += "\nEgang o'rgatgan til qoidalari (DOIM amal qil, chap tomondagini hech qachon ishlatma):\n- " +
@@ -131,8 +131,10 @@
       p += "\nEgang shunday gapiradi. So'z tanlashing va uslubingni unikiga moslashtir (gaplarni takrorlama):\n- " +
         M.phrases.slice(-12).join('\n- ');
     }
-    p += "\n\nXOTIRA: Agar egang o'zi, oilasi, qiziqishlari yoki rejalari haqida eslab qolishga arziydigan narsa aytsa, " +
-      "javobing oxiriga {{eslab: qisqa fakt}} qo'sh. Agar egang o'zbek tilingni, so'zingni yoki talaffuzingni tuzatsa, " +
+    p += "\n\nXOTIRA (muhim): egang o'zi haqida har qanday doimiy ma'lumot aytsa — ismi, yoshi, kasbi, oilasi va yaqinlari ismlari, shahri, maktabi yoki ishi, " +
+      "qiziqishlari, yoqtirgan va yoqtirmagan narsalari, rejalari, muhim sanalari, sendan iltimoslari — uni albatta eslab qol: " +
+      "javobing oxiriga har bir fakt uchun alohida {{eslab: qisqa fakt}} qo'sh (masalan {{eslab: egamning qizi Madina, 7 yoshda}}). Bir xil faktni qayta yozma. " +
+      "Egang «eslab qol» desa, albatta yoz. Agar egang o'zbek tilingni, so'zingni yoki talaffuzingni tuzatsa, " +
       "{{tuzat: xato so'z => to'g'ri so'z}} qo'sh. Bu teglar o'qilmaydi, faqat xotiraga yoziladi. Boshqa paytda qo'shma.";
     return p;
   }

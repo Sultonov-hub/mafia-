@@ -147,7 +147,7 @@
   <button class="big" id="goVoice"><div class="ic">🎙</div><div><div class="t">Ovozli suhbat</div><div class="d">Gapiring — Orion eshitadi, his-tuyg'u bilan ovozda javob beradi</div></div></button>
   <button class="big" id="goText"><div class="ic">💬</div><div><div class="t">Matnli suhbat</div><div class="d">Yozing — javobni o'qing, manbalarini ko'ring, xohlasangiz eshiting</div></div></button>
   <div id="health" style="display:none;margin-top:12px;border:1px solid #a3263a;background:rgba(163,38,58,.15);border-radius:16px;padding:12px;font-size:13.5px;line-height:1.4;white-space:pre-wrap"></div>
-  <button id="keyCall">🧠 <b>Aqlli miyani yoqing.</b> Bepul Google Gemini kalitini kiritsangiz, Orion har qanday savolga Google qidiruv manbalari bilan javob beradi. Kiritish uchun bosing.</button>
+  <button id="keyCall">🧠 <b>Orion AI miyasini yoqing.</b> Orion AI kalitini kiritsangiz, Orion har qanday savolga manbalar bilan to'liq javob beradi. Kiritish uchun bosing.</button>
 </div>
 
 <!-- ============================== VOICE -->
@@ -189,21 +189,21 @@
   <button class="ib" id="setClose" aria-label="Yopish">✕</button>
   <h2>Orion sozlamalari</h2>
 
-  <h3>🧠 Aqlli miya — Google Gemini</h3>
-  <label for="gkey">Gemini API kaliti (bepul)</label>
+  <h3>🧠 Orion AI miyasi</h3>
+  <label for="gkey">Orion AI kaliti (API) — ilovada umumiy kalit bo'lsa, bo'sh qoldiring</label>
   <input id="gkey" type="password" placeholder="AIza..." autocomplete="off">
   <small>aistudio.google.com → «Get API key» → «Create API key». Kalit bepul. Kalit bo'lsa, Orion har qanday savolga javob beradi; ovozda esa doim Orionning oflayn o'zbekcha ovozi gapiradi.</small>
   <div class="row"><span>Faktlarni Google qidiruvidan tekshirish (manbalar bilan)</span><input id="gsearch" type="checkbox"></div>
-  <label for="gmodel">Gemini modeli (bo'sh qoldirsangiz, o'zim tanlayman)</label>
+  <label for="gmodel">Model (bo'sh qoldirsangiz, eng yangisini o'zim tanlayman)</label>
   <input id="gmodel" type="text" placeholder="avtomatik">
-  <div class="row"><span>Zaxira AI miya (kalitsiz, Gemini ishlamasa javob beradi)</span><input id="freebrain" type="checkbox"></div>
+  <div class="row"><span>Zaxira miya (kalitsiz, asosiy miya ishlamasa javob beradi)</span><input id="freebrain" type="checkbox"></div>
   <small>Zaxira miya — Pollinations bepul xizmati: kalit va ro'yxatdan o'tish kerak emas, savolingiz ularning serveriga anonim yuboriladi.</small>
   <div class="btns"><button class="alt" id="gtest">Kalitni tekshirish</button></div>
   <div class="stat" id="gtestres"></div>
 
   <h3>📚 Bilim manbalari</h3>
   <div class="stat" id="encystat"></div>
-  <small>Internet bo'lsa: Gemini (Google qidiruv bilan), keyin o'zbekcha Vikipediya. Internetsiz: ilova ichidagi o'zbekcha ensiklopediya, kutubxona (hadislar, hikoyalar, she'rlar) va o'rgangan bilimlar.</small>
+  <small>Internet bo'lsa: Orion AI miyasi (internet qidiruvi bilan), keyin o'zbekcha Vikipediya. Internetsiz: ilova ichidagi o'zbekcha ensiklopediya, kutubxona (hadislar, hikoyalar, she'rlar) va o'rgangan bilimlar.</small>
 
   <h3>🔊 Orion ovozi — oflayn o'zbekcha</h3>
   <div class="stat" id="gapistat"></div>
@@ -235,7 +235,7 @@
   <h3>💡 O'rgangan bilimlar</h3>
   <div class="stat" id="knowstat"></div>
   <div class="list" id="knowlist"></div>
-  <small>Gemini va Vikipediyadan olgan javoblarini eslab qoladi — keyin internetsiz ham aytadi. O'zingiz ham o'rgatishingiz mumkin: «O'rgan: X — bu ...».</small>
+  <small>Internetdan olgan javoblarini eslab qoladi — keyin internetsiz ham aytadi. O'zingiz ham o'rgatishingiz mumkin: «O'rgan: X — bu ...».</small>
   <div class="btns"><button class="alt" id="knowwipe">Bilimlarni tozalash</button></div>
 
   <h3>🗂 Xotira</h3>
@@ -249,7 +249,7 @@
   <div class="btns"><button class="alt" id="studio-open">🎙 Ovoz studiyasini ochish</button></div>
 
   <div class="btns" style="margin-top:28px"><button class="main" id="save">Saqlash</button></div>
-  <small style="text-align:center;margin-top:16px">Orion AI 4.4 · QMG &amp; Orion AI studio</small>
+  <small style="text-align:center;margin-top:16px">Orion AI 4.5 · QMG &amp; Orion AI studio</small>
 </div>
 
 <script src="brain.js"></script>
@@ -497,7 +497,7 @@ var Orion = {
 
   hint: function (t) { $('hint').textContent = t || ''; },
   you: function (t) { $('you').textContent = t ? 'Siz: ' + t : ''; },
-  me: function (t) { $('me').textContent = t || ''; },
+  me: function (t) { $('me').textContent = uzShow(t || ''); },
 
   // ---- screens
   show: function (name) {
@@ -644,22 +644,21 @@ var Orion = {
     Mind.answer(text, this.ctx, scr).then(function (r) {
       if (!r || !r.text) r = { text: "Hmm, yana bir bor aytib yuboring-chi.", emotion: 'confused' };
       if ((r.src === 'gemini' || r.src === 'wiki') && r.text) Learn.saveOnline(text, r.raw || r.text, r.emotion);
-      if (self.ctx.geminiError && S.gKey) self.noteGemini(self.ctx.geminiError);
-      else if (!S.gKey && r.src !== 'free' && r.src !== 'gemini' && Mind.Net.online()) self.note = "⚠ Gemini kaliti yo'q va zaxira AI javob bermadi — oddiy javob berdim. Sozlamalarda kalitni kiriting.";
-      self.lastSrc = r.src ? (SRC_NAME[r.src] || r.src) + (r.model ? ' · ' + r.model : '') : '📦 Ichki javob';
+      if (self.ctx.geminiError && Mind.apiKey() && r.src !== 'free') self.noteGemini(self.ctx.geminiError);
+      self.lastSrc = r.src ? (SRC_NAME[r.src] || r.src) : '📦 Ichki javob';
       self.done(r, scr);
     }).catch(function (e) {
       self.done({ text: "Kechirasiz, nimadir xato ketdi. Yana bir bor so'rang.", emotion: 'confused' }, scr);
     });
   },
   noteGemini: function (err) {
-    var code = err.code, msg = String(err.text || ''), n = '';
-    if (/API_KEY_INVALID|API key not valid/i.test(msg) || code === 401 || code === 403) n = "Gemini kaliti noto'g'ri — Sozlamalarda tekshiring.";
-    else if (code === 429) n = "Gemini'ning bugungi bepul limiti tugadi — boshqa manbalardan javob berdim.";
-    else if (/location is not supported|FAILED_PRECONDITION/i.test(msg)) n = "Gemini bu joydan ishlamayapti — Vikipediyadan javob berdim.";
-    else n = "⚠ Gemini javob bermadi (" + (code || 'internet') + (msg ? ': ' + msg.replace(/\s+/g, ' ').slice(0, 140) : '') + "). Zaxira manbadan javob berdim.";
-    if (n) { this.note = n; if (this.screen === 'voice') this.hint(n); }
+    var code = err.code, msg = String(err.text || ''), n;
+    if (/API_KEY_INVALID|API key not valid/i.test(msg) || code === 401 || code === 403) n = "⚠ Orion AI kaliti noto'g'ri — Sozlamalarda tekshiring.";
+    else if (code === 429) n = "⚠ Orion AI'ning bugungi limiti tugadi.";
+    else n = "⚠ Orion AI serveri javob bermadi (" + (code || 'internet') + "). Internet tezligini tekshiring.";
+    this.note = n; if (this.screen === 'voice') this.hint(n);
   },
+
   done: function (r, scr, isCommand) {
     this.busy = false;
     if (scr !== this.screen) return;      // the user left that screen meanwhile
@@ -724,7 +723,10 @@ var Orion = {
 };
 
 // ---------------------------------------------------------------- text chat
-var SRC_NAME = { read: '🔊 Matnni o\'qish', free: '🧠 Zaxira AI', bilim: '📒 Bilim bazasi', gemini: '🧠 Gemini', wiki: '📖 Vikipediya', ency: '📚 Oflayn ensiklopediya', library: '📚 Kutubxona', learned: '💡 O\'rgangan bilim' };
+function uzShow(t) {
+  return String(t || '').replace(/([OoGg])['‘’`´ʼ]/g, '$1\u02BB').replace(/([A-Za-z])['’`´ʻ](?=[A-Za-z])/g, function (m, a) { return /[OoGg]/.test(a) ? m : a + '\u02BC'; });
+}
+var SRC_NAME = { read: '🔊 Matnni o\'qish', free: '🧠 Orion AI', bilim: '📒 Bilim bazasi', gemini: '🧠 Orion AI', wiki: '📖 Vikipediya', ency: '📚 Oflayn ensiklopediya', library: '📚 Kutubxona', learned: '💡 O\'rgangan bilim' };
 var Chat = {
   log: (function () { try { return JSON.parse(localStorage.getItem('orion.chatlog') || '[]'); } catch (e) { return []; } })(),
   save: function () { try { localStorage.setItem('orion.chatlog', JSON.stringify(this.log.slice(-120))); } catch (e) {} },
@@ -735,10 +737,10 @@ var Chat = {
       var em = document.createElement('div'); em.className = 'em';
       var P = Mind.PERSONA[m.p] || persona();
       em.textContent = P.icon + ' Orion · ' + (EMO_ICON[m.emo] || '') + ' ' + (EMO_NAME[m.emo] || '') +
-        (m.from ? ' · ' + (SRC_NAME[m.from] || m.from) + (m.model ? ' (' + m.model + ')' : '') : '');
+        (m.from ? ' · ' + (SRC_NAME[m.from] || m.from) : '');
       b.appendChild(em);
     }
-    var tx = document.createElement('div'); tx.textContent = m.text; b.appendChild(tx);
+    var tx = document.createElement('div'); tx.textContent = uzShow(m.text); b.appendChild(tx);
     if (m.note) { var nt = document.createElement('div'); nt.style.cssText = 'margin-top:6px;font-size:12px;color:#ffb46b'; nt.textContent = m.note; b.appendChild(nt); }
     if (m.src && m.src.length) {
       var sr = document.createElement('div'); sr.className = 'src';
@@ -825,13 +827,13 @@ function drawTop() {
 function drawHome() {
   var on = Mind.Net.online(), es = Mind.Ency.state(), gs = Native.gapiState ? Native.gapiState() : 'none';
   var rows = [
-    [S.gKey ? '✅' : '⚪', 'Gemini (Google qidiruv bilan)', S.gKey ? (on ? 'ulangan' : 'internet kerak') : 'kalit kiritilmagan'],
+    [Mind.apiKey() ? '✅' : '⚪', 'Orion AI miyasi', Mind.apiKey() ? (on ? 'ulangan' : 'internet kerak') : 'kalit kiritilmagan'],
     [on ? '✅' : '⚪', "O'zbekcha Vikipediya", on ? 'onlayn' : 'internet kerak'],
     [es.state === 'ready' ? '✅' : es.state === 'preparing' ? '⏳' : '⚪', 'Oflayn ensiklopediya', es.state === 'ready' ? (es.articles ? es.articles.toLocaleString('ru') + ' ta maqola' : 'tayyor') : es.state === 'preparing' ? 'tayyorlanmoqda…' : "yo'q"],
     ['✅', 'Kutubxona: hadis, hikoya, she\'r', Library.count() + ' ta'],
     [gs === 'ready' ? '✅' : gs === 'preparing' ? '⏳' : '⚪', "Oflayn o'zbekcha ovoz", gs === 'ready' ? 'tayyor' : gs === 'preparing' ? 'tayyorlanmoqda…' : 'telefon ovozi']
   ];
-  $('keyCall').style.display = S.gKey ? 'none' : 'block';
+  $('keyCall').style.display = Mind.apiKey() ? 'none' : 'block';
   var hb = $('health');
   if (Orion.health && Orion.health.bad) { hb.style.display = 'block'; hb.textContent = Orion.health.bad; } else hb.style.display = 'none';
 }
@@ -930,19 +932,19 @@ function drawEncy() {
 }
 $('gtest').addEventListener('click', function () {
   readSettings();
-  if (!S.gKey) { $('gtestres').textContent = "Avval kalitni kiriting."; return; }
+  if (!Mind.apiKey()) { $('gtestres').textContent = "Avval kalitni kiriting."; return; }
   $('gtestres').textContent = "Tekshirilmoqda...";
   Mind.Gemini.reset();
   Mind.Gemini.pickModels().then(function (m) {
     if (m.error) {
       var e = m.error, msg = String(e.text || '');
       $('gtestres').textContent = /API_KEY_INVALID|API key not valid/i.test(msg) || e.code === 400 || e.code === 403 ? "❌ Kalit noto'g'ri. aistudio.google.com dan yangi kalit oling."
-        : e.code === 0 ? "❌ Internetga ulanib bo'lmadi." : /location/i.test(msg) ? "❌ Gemini bu joydan ishlamayapti (VPN kerak bo'lishi mumkin)." : "❌ Xato " + e.code + ": " + msg.slice(0, 160);
+        : e.code === 0 ? "❌ Internetga ulanib bo'lmadi." : /location/i.test(msg) ? "❌ Orion AI miyasi bu joydan ishlamayapti." : "❌ Xato " + e.code + ": " + msg.slice(0, 160);
       return;
     }
     $('gtestres').textContent = "Modellar: " + m.join(', ') + ". Savol berib ko'ryapman...";
     Mind.Gemini.ask([{ role: 'user', content: "Toshkent qachon O'zbekiston poytaxti bo'lgan? Ikki gapda javob ber." }], 'text', true).then(function (g) {
-      if (g.text) $('gtestres').textContent = "✅ Ishlayapti! Model: " + g.model + (g.sources && g.sources.length ? " · Google qidiruv ✓" : '') + "\nJavob: " + Mind.parseOnline(g.text).text.slice(0, 220);
+      if (g.text) $('gtestres').textContent = "✅ Orion AI ishlayapti!" + (g.sources && g.sources.length ? " · internet qidiruvi ✓" : '') + "\nJavob: " + Mind.parseOnline(g.text).text.slice(0, 220);
       else $('gtestres').textContent = "❌ Modellar ro'yxati keldi, lekin javob kelmadi: " + ((g.error && (g.error.code + ' ' + String(g.error.text || '').slice(0, 200))) || "noma'lum");
     });
   });
@@ -966,8 +968,8 @@ $('studio-open').addEventListener('click', function () { $('set').style.display 
 $('save').addEventListener('click', function () {
   closeSettings();
   if (Orion.screen === 'home') return;
-  var r = !S.gKey ? { text: "Saqlandi. Har qanday savolga to'liq javob berishim uchun Gemini kalitini kiriting. Hozircha Vikipediya va o'z bilimlarim bilan javob beraman.", emotion: 'thinking' }
-    : !/^AIza/.test(S.gKey) ? { text: "Saqlandi. Lekin Gemini kaliti odatda AIza bilan boshlanadi, tekshirib ko'ring.", emotion: 'confused' }
+  var r = !Mind.apiKey() ? { text: "Saqlandi. Hozircha zaxira miya, Vikipediya va o'z bilimlarim bilan javob beraman.", emotion: 'thinking' }
+    : S.gKey && !/^AIza/.test(S.gKey) ? { text: "Saqlandi. Lekin kalit odatda AIza bilan boshlanadi, tekshirib ko'ring.", emotion: 'confused' }
     : { text: "Saqlandi!", emotion: 'happy' };
   if (Orion.screen === 'text') Chat.add('or', r);
   Orion.say(r);
@@ -1024,12 +1026,12 @@ window.addEventListener('resize', function () { if (Orion.screen === 'text') Cha
 
 // health check of the online brain, once at start
 setTimeout(function () {
-  if (!S.gKey || !Mind.Net.online() || /[?&]shot=/.test(location.search)) return;
+  if (!Mind.apiKey() || !Mind.Net.online() || /[?&]shot=/.test(location.search)) return;
   Mind.Gemini.ask([{ role: 'user', content: 'Salom! Bir so\'z bilan javob ber.' }], 'text', false).then(function (g) {
     if (g.text) { Orion.health = { ok: g.model }; }
     else {
       var e = g.error || {}, msg = String(e.text || '');
-      Orion.health = { bad: "⚠ Gemini ishlamayapti: " + (e.code || 'internet') + (msg ? ' — ' + msg.replace(/\s+/g, ' ').slice(0, 220) : '') +
+      Orion.health = { bad: "⚠ Orion AI miyasi ishlamayapti: " + (e.code || 'internet') + (msg ? ' — ' + msg.replace(/\s+/g, ' ').replace(/gemini|google/gi, 'server').slice(0, 220) : '') +
         "\nShu ekranni skrinshot qilib yuboring. Hozircha zaxira AI orqali javob beraman." };
     }
     if (Orion.screen === 'home') drawHome();

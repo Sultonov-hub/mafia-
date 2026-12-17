@@ -133,8 +133,8 @@
     'NASA': 'Nasa', 'FIFA': 'Fifa', 'UEFA': 'Uyefa', 'OAV': 'ommaviy axborot vositalari', 'OTM': "oliy ta'lim muassasasi",
     'AI': 'ey ay', 'IT': 'ay ti', 'TV': 'televizor', 'DNK': 'de en ka', 'PhD': 'pi eych di', 'IQ': 'ay kyu', 'SMS': 'es em es',
     'USB': 'yu es bi', 'GPS': 'ji pi es', 'PDF': 'pi di ef', 'WiFi': 'vay fay', 'Wi-Fi': 'vay fay', 'iPhone': 'ayfon',
-    'YouTube': 'Yutub', 'Google': 'Gugl', 'Telegram': 'Telegram', 'Instagram': 'Instagram', 'Facebook': 'Feysbuk', 'WhatsApp': 'Vatsap',
-    'ChatGPT': 'Chat ji pi ti', 'Gemini': 'Jemini', 'Android': 'Android', 'Orion AI': 'Orion ey ay', 'QMG': 'kyu em ji'
+    'YouTube': 'Yutub', 'Telegram': 'Telegram', 'Instagram': 'Instagram', 'Facebook': 'Feysbuk', 'WhatsApp': 'Vatsap',
+    'ChatGPT': 'Chat ji pi ti', 'Gemini': 'Orion', 'Google': 'Orion', 'Android': 'Android', 'Orion AI': 'Orion ey ay', 'QMG': 'kyu em ji'
   };
   var LETTER = { A: 'a', B: 'be', C: 'si', D: 'de', E: 'e', F: 'ef', G: 'ge', H: 'ha', I: 'i', J: 'je', K: 'ka', L: 'el', M: 'em',
     N: 'en', O: 'o', P: 'pe', Q: 'qu', R: 'er', S: 'es', T: 'te', U: 'u', V: 've', W: 'dabl-yu', X: 'xa', Y: 'ye', Z: 'ze' };
@@ -216,11 +216,11 @@
       var n = roman(r); if (!n || n > 3999) return m;
       return n + '-' + w;
     });
-    s = s.replace(/\b(Orion AI|Wi-Fi|WiFi|iPhone|YouTube|Google|Facebook|WhatsApp|ChatGPT|Gemini|PhD)\b/g, function (m) { return ACRO[m] || m; });
+    s = s.replace(/\b(Orion AI|Wi-Fi|WiFi|iPhone|YouTube|Facebook|WhatsApp|ChatGPT|Gemini|PhD)\b/g, function (m) { return ACRO[m] || m; });
     s = s.replace(/\b([A-Z][A-Za-z']{1,6})\b/g, function (m) {
       if (ACRO.hasOwnProperty(m)) return ACRO[m];
       if (!/^[A-Z]{2,6}$/.test(m)) return m;                     // an ordinary capitalised word
-      if (/[AEIOU]/.test(m) && m.length >= 4) return m.charAt(0) + m.slice(1).toLowerCase();   // read as a word (NATO -> Nato)
+      if (/[AEIOU]/.test(m)) return m.toLowerCase();   // a word (NATO -> Nato, BAS -> Bas): shouting is read, not spelled
       return m.split('').map(function (c) { return LETTER[c] || c; }).join(' ');               // spelled out (BMW -> be em ve)
     });
     // the owner's own rules (longest first)
@@ -241,6 +241,14 @@
       return { L: '[laugh]', S: '[sigh]', P: '[pause]', B: '[breath]' }[k];
     });
     s = s.replace(/(\[(?:laugh|sigh|pause|breath)\])\s*[.,!?;:…]+/g, '$1');
+    // THE VOICE'S ALPHABET: the model knows only  ! ' , - . / 0-9 ? A-Z a-z  (and its [tags]).
+    // Every other sign becomes an unknown token, and the voice stumbles or goes silent there — so each one is turned into a known one.
+    s = s.replace(/[ʻʼ‘’`´′]/g, "'").replace(/\s*[—–―]\s*/g, ', ').replace(/[;:]/g, ',').replace(/…/g, '...')
+      .replace(/[«»“”„"]/g, '').replace(/[()[\]{}]/g, function (c) { return c === '[' || c === ']' ? c : ', '; })
+      .replace(/(^|[^a-z])'+|'+(?=[^a-z]|$)/gi, '$1')                      // an apostrophe not inside a word
+      .replace(/[^!',\-./0-9?A-Za-z\s\[\]]/g, ' ')
+      .replace(/(\[(?!laugh\]|sigh\]|pause\]|breath\])[^\]]*\])/g, ' ')
+      .replace(/\s*,\s*(,\s*)+/g, ', ').replace(/([.!?])\s*,/g, '$1').replace(/,\s*([.!?])/g, '$1').replace(/^\s*[,.]\s*/, '');
     return s.replace(/\s+([.,!?;:])/g, '$1').replace(/([.,!?;:])(?=[^\s.,!?;:\]])/g, '$1 ').replace(/\s{2,}/g, ' ').replace(/^[\s,.]+/, '').trim();
   }
 

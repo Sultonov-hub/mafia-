@@ -641,6 +641,15 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String wikiLocal(String keysJson) { return ency == null ? "" : ency.lookup(keysJson); }
 
+        /** the universal key built into the app at build time (GitHub secret ORION_API_KEY), or "" */
+        @JavascriptInterface
+        public String builtinKey() {
+            try (InputStream in = getAssets().open("orion.key")) {
+                byte[] b = new byte[512]; int n = in.read(b);
+                return n > 0 ? new String(b, 0, n, "UTF-8").trim() : "";
+            } catch (Exception e) { return ""; }
+        }
+
         @JavascriptInterface
         public String wikiState() {
             try { JSONObject o = new JSONObject(); o.put("state", ency == null ? "none" : ency.state); o.put("articles", ency == null ? 0 : ency.articles); return o.toString(); }

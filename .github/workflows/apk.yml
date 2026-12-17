@@ -35,6 +35,11 @@ jobs:
           rm -f uz.xml.bz2
           ls -la app/src/main/assets/wiki-uz.gz
           zcat app/src/main/assets/wiki-uz.gz | grep -m3 -E '^(amir temur|toshkent|fotosintez)\b' || true
+      - name: Universal Orion AI key (from the repository secret ORION_API_KEY, if set)
+        env:
+          ORION_API_KEY: ${{ secrets.ORION_API_KEY }}
+        run: |
+          if [ -n "$ORION_API_KEY" ]; then printf '%s' "$ORION_API_KEY" > app/src/main/assets/orion.key; echo "key: yes"; else echo "key: none"; fi
       - name: Build APK (unsigned)
         run: gradle :app:assembleRelease --no-daemon
       - name: Align + signer tool
@@ -47,7 +52,7 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: orion-v${{ github.run_number }}
-          name: Orion AI 4.4 build ${{ github.run_number }}
+          name: Orion AI 4.5 build ${{ github.run_number }}
           prerelease: true
           make_latest: false
           files: |

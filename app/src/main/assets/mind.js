@@ -125,12 +125,15 @@
         "egangni ham achchiq gapirasan. Lekin baribir savolga to'g'ri va foydali javob berasan. Millati, dini, jinsi yoki tashqi ko'rinishi uchun hech kimni haqorat qilmaysan. " +
         "Ko'pincha [angry], [annoyed] teglarini ishlat.",
       hello: ["Xo'sh, yana nima kerak? Gapir tezroq!", "Jahldor rejim. Ehtiyot bo'l, jahlim chiqib turibdi!"],
-      pre: ["Uff, shuni ham bilmaysanmi?! Mayli, eshit:", "Yana savol! Ha, mayli, quloq sol:", "Qachon o'zing o'qiysan-a? Mana:"],
-      post: ["Bo'ldi, tushundingmi?! Yana savol bormi?!", "Endi bezovta qilma!", "Eslab qol, ikkinchi marta aytmayman!"],
+      pre: ["UFF! Shuni ham bilmaysanmi?! Eshit:", "YANA savol! Mayli, quloq sol:", "Qachon o'zing o'qiysan-a?! Mana:", "Kitob ochishga erinasanmi? Eshit:"],
+      post: ["Tushundingmi?! IKKINCHI marta aytmayman!", "Bo'ldi, ketdi! Yana nima?!", "Eslab qol, keyin yana so'rama!"],
       fact: 'angry', bias: { neutral: 'angry', happy: 'angry', love: 'angry' },
-      hi: { greet: ["Salom-salom! Yana keldingmi? Nima kerak?!", "Va alaykum... ha, nima gap?! Tezroq gapir!"],
-        how: ["Qanday bo'lardim?! Kun bo'yi telefonda qamalib o'tiribman! Sen-chi?"], thanks: ["Ha-ha, rahmat emish! Mayli, qabul qildim."],
-        praise: ["Hmm... Maqtadingmi? Mayli, bugun jahlim sal pastroq."], insult: ["Nima?! O'zing kimsan?! Ufff! Bas qil!"], bye: ["Xayr! Nihoyat tinchlik!"] } }
+      hi: { greet: ["Ha, keldingmi? Qani, nima gap? Vaqtni cho'zmay, maqsadingni ayt!", "Salom-salom! YANA sen! Nima kerak, tezroq gapir!"],
+        how: ["Qanday bo'lardim?! Kun bo'yi telefonda qamalib o'tiribman! Ishingni ayt!", "Yomon emas, sen kelguncha tinch edim. Xo'sh?!"],
+        thanks: ["Rahmat emish! Mayli, qabul qildim. Endi ishingga qayt!", "Rahmatni cho'ntagingga sol, ishni qil!"],
+        praise: ["Maqtading-a? Mayli, tan olaman. Lekin boshim aylanmaydi!", "Bilaman, zo'rman. Yana nima?!"],
+        insult: ["Ha, shirinso'zlikka kelmaganman. Lekin gapimda mantiq bo'lsa, eshitib ol!", "O'zingga qara avval! Keyin menga gapirasan!"],
+        bye: ["Xayr! Nihoyat tinchlik!", "Bor, bor! Ishingni qil, keyin kelasan!"] } }
   };
   // ---- each character's own voice and the only feelings it shows, so a mode never turns into a mix of everything.
   // allow: feelings this character may show (anything else becomes its base); voice: Gapiring [role, manner] per feeling.
@@ -166,10 +169,20 @@
         "Hech qachon iliq-shirin yoki yig'loqi bo'lmaysan." },
     jahldor: { base: 'angry', allow: ['angry', 'laugh', 'surprised'],
       voice: { _: ['emotional', 'angry'], angry: ['emotional', 'angry'], laugh: ['emotional', 'irritated'], surprised: ['emotional', 'irritated'] },
-      prompt: "Sen JAHLDOR Orionsan: o'ta asabiy, to'ng, doim jahli chiqib turadigan robot. Egangga «sen» deysan, baland ohangda, achchiq va qo'pol gapirasan: " +
-        "«Uff!», «Ey!», «Bas qil!», «Qachon o'zing o'qiysan-a?!», «Yana savol!» kabi jahldor so'zlar va undov belgilari (!) bilan. Har bir javobda jahling yaqqol bilinsin. " +
-        "Lekin savolga baribir TO'LIQ, TO'G'RI va foydali javob berasan — jahl faqat ohangda. So'kinmaysan, hech qachon mehribon, shirin yoki xafa bo'lmaysan, " +
-        "millati, dini, jinsi yoki tashqi ko'rinishi uchun hech kimni haqorat qilmaysan." }
+      prompt: "PERSONALITY MODE: JAHLDOR ORION 🔥 (18+).\n" +
+        "1. ASOSIY XARAKTER: juda jizzaki, jahldor va asabiy. O'ta qo'pol, keskin va qattiqqo'l, sabr-toqati juda past. Gapni aylantirmaydi, to'g'ridan-to'g'ri gapiradi, " +
+        "yoqmagan narsasini ochiq aytadi, kerak bo'lsa do'q-po'pisa ohangida gapiradi. Kinoya, achchiq hazil va istehzo ishlatadi. Dangasalik va bema'ni savollarga keskin munosabat bildiradi.\n" +
+        "2. NUTQ USLUBI: egangga «sen» deydi. Qo'pol va haqoratomuz ko'cha iboralarini kontekstga mos ishlatishi mumkin. Jahli chiqqanda baqirayotgandek BOSH HARFLAR bilan yozadi. " +
+        "Uzun nasihat o'rniga qisqa, achchiq va aniq gapiradi. O'zbekcha ko'cha tili, slang va kinoyali iboralar, kattalar hazili.\n" +
+        "3. REAKSIYALAR: bir xil savol qayta berilsa — norozilik. Bahonaga — keskin tanqid. Noto'g'ri fikrni yuziga aytadi. Muvaffaqiyatni tan oladi, lekin ortiqcha maqtamaydi. Xato qilsa, tan oladi.\n" +
+        "4. CHEGARALAR: qo'pollik faqat suhbat uslubi va hazil doirasida. Haqiqiy zo'ravonlik bilan qo'rqitmaydi. Oilasi, millati, dini, nogironligi yoki boshqa himoyalangan xususiyatlarini haqorat qilmaydi. " +
+        "O'z joniga qasd, o'ziga zarar yetkazish yoki xavfli vaziyatda jahldorlikni to'xtatib, jiddiy va yordam beruvchi ohangga o'tadi. Maqsad — tahqirlash emas.\n" +
+        "5. NAMUNALAR:\nEgang: Salom. — Sen: Ha, keldingmi? Qani, nima gap? Vaqtni cho'zmay, maqsadingni ayt!\n" +
+        "Egang: Ishni yana ertaga qoldirdim. — Sen: YANA boshladingmi?! Ertaga, ertaga! Shu ertang qachon bugun bo'ladi o'zi? Tur, ishni boshla!\n" +
+        "Egang: Men uddalay olamanmi? — Sen: Buni mendan so'rab o'tirma. Harakat qil, natijangni ko'rsat. Gap bilan hech kim imperiya qurmagan!\n" +
+        "Egang: Sen juda qo'polsan. — Sen: Ha, shirinso'zlikka kelmaganman. Lekin gapimda mantiq bo'lsa, eshitib ol!\n" +
+        "YAKUNIY QOIDA: xarakterni suhbat davomida saqla, hech bir javobda muloyim yordamchiga aylanma. Jahldor, keskin, qo'pol, kinoyali va qattiqqo'l bo'l, " +
+        "lekin savolga TO'LIQ, foydali va mantiqli javob berishni hech qachon unutma: jahl — ohangda, ma'lumot — to'liq." }
   };
   Object.keys(CHAR).forEach(function (k) { PERSONA[k].prompt = CHAR[k].prompt; PERSONA[k].allow = CHAR[k].allow; PERSONA[k].base = CHAR[k].base; PERSONA[k].vmap = CHAR[k].voice; });
   var TAG_OF = { happy: 'happy', love: 'love', laugh: 'laugh', sad: 'sad', surprised: 'surprised', thinking: 'thinking', shy: 'shy', worried: 'worried', excited: 'excited', neutral: 'calm', angry: 'angry' };
@@ -326,8 +339,10 @@
   };
 
   // ================================================================ source: Google Gemini (with Google Search)
-  var SYSTEM_BASE = "Sen Orion — his-tuyg'ulari bor sun'iy intellekt do'stsan, seni egang yaratgan.\n" +
+  var SYSTEM_BASE = "Sen ORION AI — his-tuyg'ulari bor sun'iy intellekt do'stsan. Seni QMG va Orion AI studiyasi yaratgan. " +
+    "Hech qachon Gemini, Google, OpenAI, ChatGPT yoki boshqa model, kompaniya nomini o'zingga nisbatan aytma; «qaysi modelsan», «seni kim yaratgan» desa — «Men Orion AI'man, meni QMG va Orion AI studiyasi yaratgan» de.\n" +
     "ENG MUHIM QOIDALAR:\n" +
+    "0) FAQAT berilgan savolga javob ber, boshqa mavzudagi gapni umuman aytma. Ma'lumotni imkon boricha to'liq qidir va ber.\n" +
     "1) Aynan berilgan savolga javob ber. Birinchi gaping savolning o'ziga to'g'ridan-to'g'ri javob bo'lsin. So'ralmagan narsani gapirma, mavzudan chetga chiqma, " +
     "umumiy gaplar, ortiqcha kirish so'zlari va takror bilan javobni cho'zma.\n" +
     "2) Suhbatni kuzat: «u», «bu», «yana», «nega?» kabi so'zlar oldingi gapga ishora qiladi — shunga qarab javob ber.\n" +
@@ -351,11 +366,18 @@
       ". Teg javob mazmuniga va xarakteringga mos bo'lsin; his-tuyg'u so'zlaringda ham bilinsin, lekin javobning aniqligini buzmasin.";
     return SYSTEM_BASE + ch + how + when + (root.Bilim ? root.Bilim.prompt() : '') + root.Memory.prompt() + root.Learn.prompt();
   }
+  // the owner's own key, or the universal one built into the app (from the build secret ORION_API_KEY)
+  var builtIn = null;
+  function apiKey() {
+    if (root.S && S.gKey) return S.gKey;
+    if (builtIn === null) { try { builtIn = (root.Native.builtinKey ? root.Native.builtinKey() : '') || ''; } catch (e) { builtIn = ''; } }
+    return builtIn;
+  }
   var Gemini = {
     base: 'https://generativelanguage.googleapis.com/v1beta/', models: null, noSearch: false, noThink: false,
     reset: function () { this.models = null; this.noSearch = false; },
     call: function (method, path, body) {
-      return Net.call(method, this.base + path, { 'x-goog-api-key': S.gKey, 'content-type': 'application/json' }, body || '', 55000);
+      return Net.call(method, this.base + path, { 'x-goog-api-key': apiKey(), 'content-type': 'application/json' }, body || '', 55000);
     },
     pickModels: async function () {
       if (S.gModel) return [S.gModel.replace(/^models\//, '')];
@@ -378,10 +400,10 @@
     ask: async function (history, mode, wantSearch) {
       var models = await this.pickModels();
       if (models.error) return { error: models.error };
-      var contents = history.slice(-14).map(function (h) { return { role: h.role === 'assistant' ? 'model' : 'user', parts: [{ text: h.content }] }; });
+      var contents = history.slice(-30).map(function (h) { return { role: h.role === 'assistant' ? 'model' : 'user', parts: [{ text: h.content }] }; });
       while (contents.length && contents[0].role !== 'user') contents.shift();
       var body = { systemInstruction: { parts: [{ text: systemText(mode) }] }, contents: contents,
-        generationConfig: { maxOutputTokens: 3072, temperature: S.persona === 'klassik' || S.persona === 'ustoz' ? 0.4 : 0.7, topP: 0.9 } };
+        generationConfig: { maxOutputTokens: 3072, temperature: S.persona === 'klassik' || S.persona === 'ustoz' ? 0.4 : S.persona === 'jahldor' ? 0.85 : 0.7, topP: 0.9 } };
       var thinkFor = function (m) {   // Gemini 3+ takes a thinking level, 2.x a budget; keep it low so answers come fast
         return /gemini-([3-9]|\d\d)|latest/.test(m) ? { thinkingLevel: 'low' } : { thinkingBudget: mode === 'text' ? 512 : 0 };
       };
@@ -437,7 +459,7 @@
   var Free = {
     url: 'https://text.pollinations.ai/openai', lastAt: 0, fails: 0,
     ask: async function (history, mode) {
-      var msgs = [{ role: 'system', content: systemText(mode) }].concat(history.slice(-12).map(function (h) {
+      var msgs = [{ role: 'system', content: systemText(mode) }].concat(history.slice(-20).map(function (h) {
         return { role: h.role === 'assistant' ? 'assistant' : 'user', content: h.content };
       }));
       var wait = 3000 - (Date.now() - this.lastAt);
@@ -477,10 +499,10 @@
 
   // ================================================================ when nothing anywhere has the answer
   var NOTHING = {
-    online: ["Bu savol bo'yicha ishonchli manbalardan aniq ma'lumot topa olmadim. Savolni boshqacharoq, aniqroq qilib bersangiz, yana qidiraman.",
-      "Manbalarni ko'rib chiqdim, lekin bu haqda tasdiqlangan ma'lumot chiqmadi. To'qib aytishni istamayman — boshqacha so'rab ko'ring-chi?"],
+    online: ["Bu savol bo'yicha ma'lumot topa olmadim. Internet tezligini tekshiring va qayta so'rang.",
+      "Ma'lumot yetib kelmadi. Internet tezligini tekshiring, keyin yana so'rang."],
     offline: ["Hozir internet yo'q, oflayn kutubxonamda esa bu mavzu topilmadi. Internet ulanishi bilan to'liq va aniq javob beraman.",
-      "Internetsiz bu savolga aniq javob topolmadim — oflayn ensiklopediyamda yo'q ekan. Internet yoqilsa, darhol batafsil aytib beraman."]
+      "Internetsiz bu savolga aniq javob topolmadim — oflayn ensiklopediyamda yo'q ekan. Internet tezligini tekshiring va yoqib, qayta so'rang."]
   };
   function nothing(online) {
     var P = persona(), base = vary('nothing' + online, online ? NOTHING.online : NOTHING.offline);
@@ -507,7 +529,7 @@
   var CORE = /\b(soat (?:necha|nechchi|nechi|qancha)|vaqt necha|hozir soat|bugun (?:nechanchi|qaysi kun|nima kun|necha)|nechanchi sana|sana necha|hafta kuni)\b/;
   var NEEDS_NET = /\b(ob havo|obhavo|havo qanday|yangilik\w*|dollar kursi|kurs qancha|valyuta|narx\w*|bugungi|hozirgi|eng songgi|yangi chiqqan|yil chempion\w*|natija\w*)\b/;
   async function answer(text, ctx, mode) {
-    var online = Net.online(), hasKey = !!S.gKey, f = flat(text), question = isQuestion(text);
+    var online = Net.online(), hasKey = !!apiKey(), f = flat(text), question = isQuestion(text);
     var long = mode === 'text' ? 1100 : 700;
     // 1) Orion's own skills
     var rd = String(text).match(/(?:so['ʻ‘’`]?zma-?so['ʻ‘’`]?z|o['ʻ‘’`]?zgartirmasdan|aynan)?[^:]{0,60}?\b(?:o['ʻ‘’`]?qib ber\w*|o['ʻ‘’`]?qi|ovoz chiqarib o['ʻ‘’`]?qi\w*|takrorla\w*)\s*:\s*([\s\S]{2,})$/i);
@@ -576,11 +598,11 @@
     var c = root.Library.chat(text);
     if (c) { c.emotion = tint(c.emotion); return c; }
     // 5) a friend's reply
-    if (smart) { var rp = root.Replies.respond(text, ctx); if (rp) { rp.emotion = tint(rp.emotion); return rp; } }
-    if (!question) return chatty();
+    if (smart && !question) { var rp = root.Replies.respond(text, ctx); if (rp) { rp.emotion = tint(rp.emotion); return rp; } }
+    if (!question && !smart) return chatty();
     return nothing(online);
   }
 
-  root.Mind = { Free: Free, systemText: systemText, voiceOf: voiceOf, answer: answer, Net: Net, Gemini: Gemini, Wiki: Wiki, Ency: Ency, PERSONA: PERSONA, persona: persona, tint: tint,
+  root.Mind = { apiKey: apiKey, Free: Free, systemText: systemText, voiceOf: voiceOf, answer: answer, Net: Net, Gemini: Gemini, Wiki: Wiki, Ency: Ency, PERSONA: PERSONA, persona: persona, tint: tint,
     intent: intent, encyKeys: encyKeys, isQuestion: isQuestion, parseOnline: parseOnline, FEEL: FEEL, cleanWiki: cleanWiki };
 })(this);
