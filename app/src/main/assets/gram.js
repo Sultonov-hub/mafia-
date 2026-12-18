@@ -192,6 +192,6 @@ ___ the high price, people buy it. (Despite / Although)|despite
 If she had asked, I would have ___ (help).|helped
 I prefer tea, ___ my brother likes coffee. (whereas / despite)|whereas
 `;
-var G = []; RAW.trim().split('\n').forEach(function (l) { if (l[0] === '#') G.push({ rule: l.slice(1), ex: [] }); else { var p = l.split('|'); G[G.length - 1].ex.push({ q: p[0], a: p[1].split('/') }); } });
+var G = []; RAW.trim().split('\n').forEach(function (l) { if (l[0] === '#') G.push({ rule: l.slice(1), ex: [] }); else { var p = l.split('|'); G[G.length - 1].ex.push({ id: (G.length - 1) + '-' + G[G.length - 1].ex.length, q: p[0], a: p[1].split('/') }); } });
 root.Gram = G; if (typeof module !== 'undefined') module.exports = G;
 })(typeof window !== 'undefined' ? window : globalThis);

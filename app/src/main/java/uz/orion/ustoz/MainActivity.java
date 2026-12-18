@@ -270,7 +270,7 @@ public class MainActivity extends Activity {
                 HttpURLConnection c = null;
                 try {
                     if (!url.startsWith("https://")) throw new Exception("https");
-                    c = (HttpURLConnection) new URL(url).openConnection(); live.put(id, c); c.setConnectTimeout(9000); c.setReadTimeout(60000); c.setRequestMethod("POST");
+                    c = (HttpURLConnection) new URL(url).openConnection(); live.put(id, c); c.setConnectTimeout(9000); c.setReadTimeout(60000); c.setRequestMethod("POST"); c.setRequestProperty("Accept-Encoding", "identity");
                     JSONObject h = new JSONObject(headers); for (Iterator<String> i = h.keys(); i.hasNext(); ) { String k = i.next(); c.setRequestProperty(k, h.getString(k)); }
                     send(c, body); int code = c.getResponseCode();
                     if (code >= 400) { InputStream in = c.getErrorStream(); js("onHttp(" + q(id) + "," + code + "," + q(in == null ? "" : new String(readAll(in), "UTF-8")) + ")"); return; }

@@ -4,12 +4,13 @@
 var N = root.Native = root.Android || null;
 
 // ================================================================ xotira
-var DEF = { v: 1, key: '', name: '', strict: 2, voice: 'm1', exam: '2027-01-15', times: ['19:00'], start: '', level: '', place: null,
+var DEF = { key: '', name: '', strict: 3, goal: 'C1', jay: true, wk: {}, bank: {}, seen: {}, v: 2, voice: 'm1', exam: '2027-01-15', times: ['19:00'], start: '', level: '', place: null,
   lessons: [], les: null, hw: [], words: {}, errs: [], sc: { L: [], R: [], W: [], S: [] }, streak: 0, lastDay: '', chat: [], setup: false, minutes: 0 };
 var S = root.S = null;
 function load() {
   var t = ''; try { t = (N && N.dataLoad ? N.dataLoad('ustoz.json') : '') || localStorage.getItem('ustoz') || ''; } catch (e) {}
   var o = {}; try { o = JSON.parse(t || '{}'); } catch (e) {}
+  if (o.setup && o.v !== 2) { o.v = 2; o.strict = 3; o.goal = 'C1'; o.jay = true; }
   S = root.S = Object.assign(JSON.parse(JSON.stringify(DEF)), o); return S;
 }
 var saveT = 0;
@@ -43,9 +44,9 @@ var Net = { n: 0, w: {}, call: function (method, url, headers, body, ms) {
 
 // ================================================================ AI miya (o'quvchining bepul kaliti bilan)
 var AI = {
-  base: 'https://generativelanguage.googleapis.com/v1beta/', models: null, tl: 0,
+  base: 'https://generativelanguage.googleapis.com/v1beta/', models: null, tl: 0, log: [],
   think: function (m, deep) { if (this.tl > 2) return null; return /gemini-([3-9]|\d\d)|latest/.test(m) ? { thinkingLevel: deep || this.tl ? 'low' : 'minimal' } : { thinkingBudget: 0 }; },
-  reset: function () { this.models = null; this.tl = 0; S.models = null; },
+  reset: function () { this.models = null; this.tl = 0; S.models = null; S.bad = {}; },
   call: function (m, path, body) { return Net.call(m, this.base + path, { 'x-goog-api-key': S.key, 'content-type': 'application/json' }, body || '', 120000); },
   pick: async function () {
     if (this.models) return this.models;
@@ -58,44 +59,41 @@ var AI = {
       !/(image|tts|audio|live|embed|vision|exp|preview|thinking|robotics|computer|native|8b|omni|banana)/.test(m.name); }).map(function (m) { return m.name.replace(/^models\//, ''); });
     function sc(n) { var v = parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/) || [0, 0])[1]) || 0; return (/latest/.test(n) ? 35 : v * 10) - (/lite/.test(n) ? 25 : 0) - (/-\d{3}$/.test(n) ? 1 : 0); }
     names.sort(function (a, b) { return sc(b) - sc(a); });
-    this.models = names.slice(0, 6); if (!this.models.length) this.models = ['gemini-flash-latest'];
+    this.models = names.slice(0, 8); if (!this.models.length) this.models = ['gemini-flash-latest'];
     S.models = { at: Date.now(), l: this.models }; save(); return this.models;
   },
   // o: { sys, msgs:[{role, text, files:[{name, mime}]}], json, temp, deep }
   ask: async function (o) {
     if (!S.key) throw { kind: 'key', msg: "AI kalit kiritilmagan. Sozlamalarni oching." };
-    var ms = await this.pick(), last = null, waited = false, net = 0;
+    var T0 = Date.now(), lim = o.limit || 75000, last = null, net = 0, me = this, all = (await this.pick()).slice(); S.bad = S.bad || {};
+    if (o.lite) all.sort(function (a, b) { return /lite/.test(b) - /lite/.test(a); });
+    function left() { return lim - (Date.now() - T0); }
+    function rest(m, sec) { S.bad[m] = Date.now() + sec * 1000; save(); }        // band yoki chegarasi tugagan modelga qayta-qayta urilmaymiz
     var body = { systemInstruction: { parts: [{ text: o.sys }] },
       contents: o.msgs.map(function (m) { var p = (m.files || []).map(function (f) { return { inlineData: { mimeType: f.mime, data: '@@FILE:' + f.name + '@@' } }; }); if (m.text) p.push({ text: m.text }); return { role: m.role === 'ai' ? 'model' : 'user', parts: p }; }),
       generationConfig: { maxOutputTokens: o.max || 8192, temperature: o.temp == null ? 0.6 : o.temp },
       safetySettings: ['HARASSMENT', 'HATE_SPEECH', 'DANGEROUS_CONTENT'].map(function (c) { return { category: 'HARM_CATEGORY_' + c, threshold: 'BLOCK_ONLY_HIGH' }; }) };
     if (o.json) body.generationConfig.responseMimeType = 'application/json';
-    for (var i = 0; i < ms.length; i++) {
-      var th = this.think(ms[i], o.deep), r, msg; if (th) body.generationConfig.thinkingConfig = th; else delete body.generationConfig.thinkingConfig;
-      if (o.onText) { var acc = '';
-        r = await Net.stream(this.base + 'models/' + ms[i] + ':streamGenerateContent?alt=sse', { 'x-goog-api-key': S.key, 'content-type': 'application/json' }, body, function (d) { try { var c = (JSON.parse(d).candidates || [])[0] || {}, x = ((c.content || {}).parts || []).filter(function (p) { return !p.thought; }).map(function (p) { return p.text || ''; }).join(''); if (x) { acc += x; o.onText(acc); } } catch (e) {} }, (o.msgs[o.msgs.length - 1].files ? 60000 : 25000));
-        msg = String(r.text || ''); if (acc && (r.code === 200 || acc.length > 60)) return acc.trim(); if (r.code === 200) { last = { code: 200, text: 'empty' }; continue; }
-      } else { r = await this.call('POST', 'models/' + ms[i] + ':generateContent', body); msg = String(r.text || ''); }
-      if (r.code === 200) {
-        try { var j = JSON.parse(msg), c = (j.candidates || [])[0] || {}; var t = ((c.content || {}).parts || []).filter(function (p) { return !p.thought; }).map(function (p) { return p.text || ''; }).join('').trim(); if (t) return t; last = { code: 200, text: 'empty ' + (c.finishReason || '') }; } catch (e) { last = { code: 200, text: 'parse' }; }
-        continue;
-      }
-      last = r;
+    var ms = all.filter(function (m) { return !(S.bad[m] > Date.now()); });
+    if (!ms.length) { all.sort(function (a, b) { return S.bad[a] - S.bad[b]; }); var w = S.bad[all[0]] - Date.now(); if (w > 20000) throw { kind: 'limit', msg: "AI kalitning bepul chegarasi tugadi. Taxminan " + (w > 120000 ? Math.ceil(w / 60000) + ' daqiqadan' : Math.ceil(w / 1000) + ' soniyadan') + " keyin qayta urin. Ungacha ilova ichidagi mashqlarni ishla." }; await new Promise(function (f) { setTimeout(f, Math.max(0, w) + 500); }); ms = all.slice(0, 2); }
+    for (var i = 0; i < ms.length && left() > 4000; i++) {
+      var m = ms[i], th = this.think(m, o.deep), acc = '', t1 = Date.now(); if (th) body.generationConfig.thinkingConfig = th; else delete body.generationConfig.thinkingConfig;
+      var r = await Net.stream(this.base + 'models/' + m + ':streamGenerateContent?alt=sse', { 'x-goog-api-key': S.key, 'content-type': 'application/json' }, body, function (d) { try { var c = (JSON.parse(d).candidates || [])[0] || {}, x = ((c.content || {}).parts || []).filter(function (p) { return !p.thought; }).map(function (p) { return p.text || ''; }).join(''); if (x) { acc += x; if (o.onText) o.onText(acc); } } catch (e) {} }, Math.min(left(), o.first || 30000));
+      var msg = String(r.text || ''); this.log.push({ m: m, c: r.code, s: Math.round((Date.now() - t1) / 100) / 10, t: acc ? 'ok' : msg.replace(/\s+/g, ' ').slice(0, 160) }); this.log = this.log.slice(-12);
+      if (acc && (r.code === 200 || (!o.json && acc.length > 60))) return acc.trim();
+      last = r.code === 200 ? { code: 200, text: 'empty' } : r;
       if (r.code === 400 && /thinking/i.test(msg) && this.tl < 3) { this.tl = this.tl ? 3 : 1; i--; continue; }
-      if (r.code === 404) S.models = null;
-      if (r.code === 0 && net++ < 2) { await new Promise(function (f) { setTimeout(f, 1200); }); if (!/timeout/i.test(msg) || i === ms.length - 1) i--; continue; }   // uzilsa, o'zi qayta ulanadi
-      if (r.code === 0 || r.code === 401 || r.code === 403 || (r.code === 400 && /API.?key/i.test(msg))) break;
-      if (r.code === 429 && i === ms.length - 1 && !waited) {          // daqiqalik chegara: biroz kutib, yana bir urinish
-        var d = msg.match(/retryDelay"?:\s*"?(\d+)/), sec = d ? +d[1] : 30;
-        if (sec <= 60) { waited = true; await new Promise(function (f) { setTimeout(f, (sec + 1) * 1000); }); i = -1; continue; }
-      }
+      if (r.code === 401 || r.code === 403 || (r.code === 400 && /API.?key|location/i.test(msg))) break;
+      if (r.code === 429) { var dl = msg.match(/retryDelay"?:\s*"?(\d+)/); rest(m, /PerDay/i.test(msg) ? 3600 : dl ? +dl[1] + 1 : 30); }
+      else if (r.code === 404) rest(m, 86400); else if (r.code >= 500) rest(m, 45);
+      else if (r.code === 0) { if (/timeout/i.test(msg)) rest(m, 90); else if (net++ < 2) { await new Promise(function (f) { setTimeout(f, 1200); }); i--; } else break; }
     }
     throw fail(last);
   },
   json: async function (o, check) {
     var why = '';
-    for (var k = 0; k < 3; k++) {
-      var p = Object.assign({}, o, { json: true }); if (why) { p.msgs = o.msgs.slice(0, -1).concat([Object.assign({}, o.msgs[o.msgs.length - 1], { text: o.msgs[o.msgs.length - 1].text + '\n\nYour previous attempt was rejected: ' + why + '. Fix exactly this.' })]); }
+    var T1 = Date.now(); for (var k = 0; k < 2; k++) {
+      var p = Object.assign({}, o, { json: true, limit: Math.max(15000, (o.limit || 75000) - (Date.now() - T1)) }); if (why) { p.msgs = o.msgs.slice(0, -1).concat([Object.assign({}, o.msgs[o.msgs.length - 1], { text: o.msgs[o.msgs.length - 1].text + '\n\nYour previous attempt was rejected: ' + why + '. Fix exactly this.' })]); }
       var t = await this.ask(p), v = null;
       try { v = JSON.parse(t.replace(/^```(?:json)?|```$/g, '').trim()); } catch (e) { why = 'it was not valid JSON'; continue; }
       if (Array.isArray(v) && v.length === 1) v = v[0];
@@ -107,7 +105,7 @@ var AI = {
 };
 function fail(r) {
   r = r || { code: 0, text: '' }; var t = String(r.text || '');
-  if (r.code === 0) return { kind: 'net', msg: /UnknownHost|Unable to resolve|Failed to fetch/i.test(t) ? "Internet yo'q. Mobil internet yoki Wi-Fi yoqilganini tekshiring." : "Uch marta urindim, javob kelmadi. Internet uzilib-uzilib ishlayapti." };
+  if (r.code === 0) return { kind: 'net', msg: /UnknownHost|Unable to resolve|Failed to fetch/i.test(t) ? "Internet yo'q. Mobil internet yoki Wi-Fi yoqilganini tekshiring." : "Google AI serveri o'z vaqtida javob bermadi. Qayta bos. Takrorlansa, Sozlamalarda AI ni to'liq tekshir." };
   if (/location is not supported/i.test(t)) return { kind: 'key', msg: "Google AI bu tarmoqdan ishlamayapti. VPN yoqilgan bo'lsa, o'chiring." };
   if (r.code === 429) return { kind: 'limit', msg: "AI kalitning bepul chegarasi tugadi. Bir ozdan keyin yoki ertaga qayta urining." };
   if (r.code === 401 || r.code === 403 || /API.?key/i.test(t)) return { kind: 'key', msg: "AI kalit ishlamadi. Sozlamalarda kalitni tekshiring." };

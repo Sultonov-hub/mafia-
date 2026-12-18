@@ -6,7 +6,7 @@ function shuffle(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { va
 function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
 function norm(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘`ʻʼ]/g, "'").replace(/[^a-z0-9' ]+/g, ' ').replace(/\s+/g, ' ').trim(); }
 function words(s) { return (String(s || '').match(/[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)*/g) || []).length; }
-function level() { var l = root.S.level || 'B1'; return { A2: 'B1', B1: 'B1+ to B2', B2: 'B2 to C1', C1: 'C1' }[l] || 'B1+ to B2'; }
+function level() { var l = root.S.level || 'B1'; return { A2: 'B1+', B1: 'B2', B2: 'B2+ to C1', C1: 'C1' }[l] || 'B2'; }
 
 var TF = ['True', 'False', 'No Information'];
 var PARTS = {
@@ -86,9 +86,20 @@ function check(id, v) {
   });
   return bad;
 }
-async function make(id, topic) {
-  var P = PARTS[id]; if (P.local) return Object.assign(mapTest(), { id: id });
-  var v = await AI.json({ sys: 'You write original, error-free exam material for the Uzbekistan Multilevel (CEFR B1-C1) English test. British English. Facts must be plausible and harmless. Exactly one answer is defensible for each question. Return ONLY JSON.', temp: 0.9, deep: true, max: 12000,
+// Test darhol ochiladi: avval fonda tayyorlangan yangisi, bo'lmasa ilova ichidagisi. Keyingisi fonda tayyorlanadi
+function ready(id) { var S = root.S, f = S.bank[id] && S.bank[id].shift(); if (!f) { var n = S.seen[id] || 0; S.seen[id] = n + 1; f = JSON.parse(JSON.stringify(root.Bank[id][n % root.Bank[id].length])); if (PARTS[id]) check(id, f); } f.id = id; C.save(); refill(id); return f; }
+var que = [], busy = false;
+function refill(id) { if (que.indexOf(id) < 0) que.push(id); if (!busy) { busy = true; setTimeout(work, 20000); } }
+async function work() {
+  var S = root.S, d = C.day(); if (!S.rf || S.rf.d !== d) S.rf = { d: d, n: 0 };
+  if (!que.length || !S.key || S.rf.n >= 8) { busy = false; que = []; return; } var id = que.shift(); S.rf.n++;
+  try { var v = PARTS[id] ? await fresh(id) : await freshS(id); (S.bank[id] = S.bank[id] || []).push(v); S.bank[id] = S.bank[id].slice(-2); C.save(); } catch (e) { if (e && e.kind !== 'bad') que = []; }
+  setTimeout(work, 12000);
+}
+async function make(id) { return PARTS[id].local ? Object.assign(mapTest(), { id: id }) : ready(id); }
+async function fresh(id, topic) {
+  var P = PARTS[id];
+  var v = await AI.json({ sys: 'You write original, error-free exam material for the Uzbekistan Multilevel (CEFR B1-C1) English test. British English. Facts must be plausible and harmless. Exactly one answer is defensible for each question. Return ONLY JSON.', temp: 0.9, lite: true, limit: 100000, first: 60000, max: 12000,
     msgs: [{ role: 'user', text: 'Create ' + P.name + '. Difficulty: ' + level() + '. Topic area: ' + (topic || pick(root.Plan.days).t) + '. Make it fresh (seed ' + Math.floor(Math.random() * 1e6) + ').\n' + P.p }] }, function (v) { return check(id, v); });
   v.id = id; return v;
 }
@@ -125,17 +136,18 @@ async function gradeW(id, prompt, o) {
 
 // ================================================================ Speaking
 var SP = { S11: { name: 'Speaking Part 1.1', d: '3 ta qisqa savol, har biriga 30 soniya' }, S12: { name: 'Speaking Part 1.2', d: 'Ikki rasmni solishtirish, 3 savol' }, S2: { name: 'Speaking Part 2', d: "1 daqiqa tayyorlanish, 2 daqiqa gapirish" }, S3: { name: 'Speaking Part 3', d: "Yoqlab va qarshi fikrlar, 2 daqiqa gapirish" } };
-async function makeS(id, topic) {
+async function makeS(id) { var v = ready(id); turns(v); return v; }
+async function freshS(id, topic) {
   var ask = { S11: '3 short personal questions on different everyday topics. {"q":[3 strings]}',
     S12: 'Two contrasting photographs described in words (the app cannot show photos): each 25-35 words, vivid and concrete, plus 2 follow-up questions. {"picA":str,"picB":str,"q":["What do you see in these two pictures?", str, str]}',
     S2: 'One photograph described in 25-35 words and 3 related questions about the student\'s experience and opinion, to be answered in one 2-minute talk. {"picA":str,"q":[3 strings]}',
     S3: 'One debatable statement with 3 points for and 3 points against. {"topic":str,"for":[3 short points],"against":[3 short points]}' }[id];
-  var v = await AI.json({ sys: 'You write original speaking tasks for the Uzbekistan Multilevel (CEFR) English test. Return ONLY JSON.', temp: 1, msgs: [{ role: 'user', text: 'Topic area: ' + (topic || pick(root.Plan.days).t) + '. Seed ' + Math.floor(Math.random() * 1e6) + '.\n' + ask }] },
+  var v = await AI.json({ sys: 'You write original speaking tasks for the Uzbekistan Multilevel (CEFR) English test. Return ONLY JSON.', temp: 1, lite: true, msgs: [{ role: 'user', text: 'Topic area: ' + (topic || pick(root.Plan.days).t) + '. Seed ' + Math.floor(Math.random() * 1e6) + '.\n' + ask }] },
     function (v) { if (id === 'S3') return v.topic && (v.for || []).length === 3 && (v.against || []).length === 3 ? null : 'need topic, 3 for, 3 against'; if (!Array.isArray(v.q) || v.q.length !== 3) return 'q must have 3 items'; if (id !== 'S11' && !v.picA) return 'picA is missing'; if (id === 'S12' && !v.picB) return 'picB is missing'; return null; });
-  v.id = id;
-  v.turns = id === 'S11' ? v.q.map(function (q) { return { q: q, prep: 5, sec: 30 }; }) : id === 'S12' ? v.q.map(function (q, i) { return { q: q, prep: i ? 5 : 10, sec: i ? 30 : 45 }; }) :
+  v.id = id; return v;
+}
+function turns(v) { var id = v.id; v.turns = id === 'S11' ? v.q.map(function (q) { return { q: q, prep: 5, sec: 30 }; }) : id === 'S12' ? v.q.map(function (q, i) { return { q: q, prep: i ? 5 : 10, sec: i ? 30 : 45 }; }) :
     id === 'S2' ? [{ q: v.q.join(' '), prep: 60, sec: 120 }] : [{ q: 'Give a balanced argument on this topic: ' + v.topic, prep: 60, sec: 120 }];
-  return v;
 }
 async function gradeS(id, task, recs) {
   var list = recs.map(function (r, i) { return 'Audio ' + (i + 1) + ' (' + Math.round(r.sec) + ' s recorded of ' + r.max + ' s) answers: ' + r.q; }).join('\n');
@@ -153,10 +165,10 @@ async function gradeS(id, task, recs) {
 async function makeHw(d) {
   var w = d.words.map(function (i) { return root.Plan.words[i].en; }), v = null;
   var errs = root.S.errs.slice(-6).map(function (e) { return e.wrong + ' -> ' + e.right; }).join('; ');
-  try { v = await AI.json({ sys: 'You prepare homework for an Uzbek student of English aiming at B2. Uzbek must be natural, Latin script. Return ONLY JSON.', temp: 0.8, msgs: [{ role: 'user', text: 'Grammar of the lesson: ' + d.g + '. Topic: ' + d.t + '. Words: ' + w.join(', ') + '. Earlier mistakes: ' + (errs || 'none') + '.\nJSON: {"tr":[8 Uzbek sentences to translate into English; each needs the grammar of the lesson and, where natural, one of the words],"sp":"one 2-minute speaking topic in English with 3 guiding questions"}' }] },
+  try { v = await AI.json({ sys: 'You prepare homework for an Uzbek student of English aiming at ' + root.S.goal + '. Uzbek must be natural, Latin script. Return ONLY JSON.', temp: 0.8, lite: true, limit: 25000, msgs: [{ role: 'user', text: 'Grammar of the lesson: ' + d.g + '. Topic: ' + d.t + '. Words: ' + w.join(', ') + '. Earlier mistakes: ' + (errs || 'none') + '.\nJSON: {"tr":[8 Uzbek sentences to translate into English; each needs the grammar of the lesson and, where natural, one of the words],"sp":"one 2-minute speaking topic in English with 3 guiding questions"}' }] },
     function (v) { return (v.tr || []).length === 8 && v.sp ? null : 'need 8 sentences in tr and sp'; }); } catch (e) { v = null; }
   var wid = ['W11', 'W12', 'W2'][(d.n - 1) % 3], wp = wprompt(wid);
-  var items = [{ k: 'words', t: "16 ta so'zni yodla va yoz", d: "Har bir so'zni tarjimasi bilan 2 martadan, yoniga O'ZING tuzgan gapni qo'lda yoz. Keyin suratga ol.", list: w }];
+  var items = [{ k: 'words', t: w.length + " ta so'zni yodla va yoz", d: "Har bir so'zni tarjimasi bilan 2 martadan, yoniga O'ZING tuzgan gapni qo'lda yoz. Keyin suratga ol.", list: w }];
   items.push(v ? { k: 'tr', t: "8 ta gapni tarjima qil", d: "Inglizchaga o'gir, daftaringga qo'lda yoz. Mavzu: " + d.g + '.', list: v.tr } : { k: 'tr', t: "10 ta gap tuz", d: "Daftaringga shu mavzuda 10 ta inglizcha gap yoz: " + d.g + '. ' + d.gp + '.', list: [] });
   items.push({ k: 'wr', t: WR[wid].name, d: WR[wid].d + ". Qo'lda yoz, so'zlarini sana.", wid: wid, p: wp.text });
   items.push({ k: 'sp', t: "2 daqiqa gapir", d: "To'xtamay gapir, ovozingni yozib topshir.", p: v ? (Array.isArray(v.sp) ? v.sp.join(' ') : typeof v.sp === 'string' ? v.sp : JSON.stringify(v.sp)) : 'Talk for two minutes about: ' + d.t + '. Say what you think, give reasons and one real example from your life.' });
