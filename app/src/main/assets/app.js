@@ -171,7 +171,7 @@ function voiceMode(ctx) {
 }
 
 // ================================================================ DARS
-var tk = 0, lastTouch = Date.now(), paused = false, LV = null;
+var bg = false, pausedAt = 0, tk = 0, lastTouch = Date.now(), paused = false, LV = null;
 function touch() { lastTouch = Date.now(); if (paused) { paused = false; var p = $('.pz'); if (p) p.textContent = ''; } }
 document.addEventListener('touchstart', touch, true); document.addEventListener('input', touch, true);
 function stopClock() { clearInterval(tk); tk = 0; LV = null; if (N && N.lessonOn) N.lessonOn(false); }
@@ -186,7 +186,7 @@ function lesson() {
 }
 function leave() { ask('Darsdan qochyapsanmi?', S.les.sec >= MIN * 60 ? "Dars vaqti to'ldi, lekin yakunlanmadi." : "Hali " + Math.ceil(MIN - S.les.sec / 60) + " daqiqa ishlashing kerak. Chiqib ketsang, dars hisoblanmaydi.", 'Baribir chiqaman', 'Darsda qolaman', function () { C.saveNow(); go('dars'); }); }
 function tick() {
-  if (!LV || document.hidden) return; var L = LV.L, b = BL[L.blk];
+  if (!LV || bg || document.hidden) return; var L = LV.L, b = BL[L.blk];
   if (V.on || $('.ic.rec') || (S.les.busy) || $('.dots')) lastTouch = Date.now();
   if (!paused && Date.now() - lastTouch > 240000) { paused = true; L.idle++; $('.pz').textContent = "Vaqt to'xtadi. Ekranga teg va ishla!"; scold('idle'); lastTouch = Date.now() - 240001; }
   if (!paused) { L.sec++; L.bs++; S.minutes = (S.minutes || 0) + 1 / 60; if (L.sec % 15 === 0) C.save(); }
@@ -453,10 +453,10 @@ function placement() {
 }
 
 // ================================================================ telefondan keladigan signallar
-var pausedAt = 0;
+
 root.Ustoz = { onSayEnd: function (t) { V.done(t); }, onHttp: function (i, c, t) { C.Net.done(i, c, t); }, onRecStart: function () { }, onLevel: function (l) { if (C.Rec.lvl) C.Rec.lvl(l); },
   onRec: function (n, s, ok) { var f = C.Rec.cb; C.Rec.cb = null; C.Rec.lvl = null; if (f) f(n, s, ok); }, onPhoto: function (n, u) { var f = C.Cam.cb; C.Cam.cb = null; if (f) f(n, u); }, onVoice: vstate,
-  onPause: function () { V.stop(); C.saveNow(); pausedAt = C.Cam.cb ? 0 : Date.now(); }, onResume: function () { if (LV && pausedAt && Date.now() - pausedAt > 8000) { S.les.away++; C.save(); $('.pz').textContent = pick(LN.away); setTimeout(function () { if (LV && !$('.vm')) scold('away'); }, 700); } pausedAt = 0; touch(); if (S.setup && !LV && tab === 'dars' && tabs.style.display === '' && $('.hero')) home(); },
+  onPause: function () { bg = true; V.stop(); C.saveNow(); pausedAt = C.Cam.cb ? 0 : Date.now(); }, onResume: function () { bg = false; if (LV && pausedAt && Date.now() - pausedAt > 8000) { S.les.away++; C.save(); $('.pz').textContent = pick(LN.away); setTimeout(function () { if (LV && !$('.vm')) scold('away'); }, 700); } pausedAt = 0; touch(); if (S.setup && !LV && tab === 'dars' && tabs.style.display === '' && $('.hero')) home(); },
   onBack: function () { if (over.quit && $('.vm')) { over.quit(); return true; } if (over.innerHTML) { close(); return true; } if (backF) { backF(); return true; } if (S.setup && S.level && tab !== 'dars') { go('dars'); return true; } return false; } };
 root.App = { go: go, lesson: lesson, finish: finish, S: function () { return S; } };
 if (!S.setup) setup(); else if (!S.level) placement(); else { go('dars'); remind(); }
