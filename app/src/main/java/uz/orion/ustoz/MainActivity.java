@@ -1,0 +1,303 @@
+package uz.orion.ustoz;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.ClipData;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Color;
+import android.graphics.Matrix;
+import android.media.AudioFormat;
+import android.media.AudioManager;
+import android.media.AudioRecord;
+import android.media.ExifInterface;
+import android.media.MediaPlayer;
+import android.media.MediaRecorder;
+import android.media.ToneGenerator;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.MediaStore;
+import android.provider.Settings;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
+import android.speech.tts.Voice;
+import android.util.Base64;
+import android.view.View;
+import android.view.Window;
+import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.io.RandomAccessFile;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import kotlin.Unit;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import uz.gapi.gapiring.Gapiring;
+
+/** Orion Ustoz: ekranlar assets ichida (HTML + JS), bu yerda mikrofon, kamera, ikki tilli ovoz, internet va eslatmalar. */
+public class MainActivity extends Activity {
+    private static final int MIC = 7, NOTE = 8, CAM = 21, GAL = 22, RATE = 16000;
+    private WebView web;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private volatile Gapiring gapi;
+    private volatile String uz = "preparing", en = "preparing";
+    private volatile int sayTok = 0;
+    private TextToSpeech tts;
+    private final ArrayList<Voice> voices = new ArrayList<Voice>();
+    private volatile Ear ear;
+    private MediaPlayer player;
+    private boolean askAuto; private int askMax;
+
+    private void js(final String code) {
+        ui.post(new Runnable() { @Override public void run() { if (web != null) web.evaluateJavascript("try{Ustoz." + code + "}catch(e){console.error(e)}", null); } });
+    }
+    private static String q(String s) { return s == null ? "null" : JSONObject.quote(s).replace("\u2028", "\\u2028").replace("\u2029", "\\u2029"); }
+    private File media() { File d = new File(getFilesDir(), "media"); d.mkdirs(); return d; }
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        Window w = getWindow();
+        w.setStatusBarColor(Color.rgb(251, 252, 255)); w.setNavigationBarColor(Build.VERSION.SDK_INT >= 27 ? Color.WHITE : Color.BLACK);
+        web = new WebView(this);
+        int f = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR; if (Build.VERSION.SDK_INT >= 26) f |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        web.setSystemUiVisibility(f);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setTextZoom(100);
+        web.setWebChromeClient(new WebChromeClient());
+        web.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return !String.valueOf(r.getUrl()).startsWith("file:///android_asset/"); }
+        });
+        web.addJavascriptInterface(new Bridge(), "Android");
+        if (Build.VERSION.SDK_INT >= 30) w.setDecorFitsSystemWindows(true);
+        setContentView(web);
+        web.loadUrl("file:///android_asset/index.html");
+        new Thread(new Runnable() { @Override public void run() {
+            File[] old = media().listFiles();
+            if (old != null) for (File x : old) if (System.currentTimeMillis() - x.lastModified() > 2L * 86400000L) x.delete();
+            try { gapi = Gapiring.Companion.create(getApplicationContext(), 2); uz = "ready"; } catch (Throwable t) { uz = "error"; }
+            js("onVoice()");
+        } }).start();
+        startTts();
+    }
+
+    private void startTts() {
+        final TextToSpeech[] me = new TextToSpeech[1];
+        me[0] = tts = new TextToSpeech(this, new TextToSpeech.OnInitListener() { @Override public void onInit(int st) {
+            if (st != TextToSpeech.SUCCESS) { en = "none"; js("onVoice()"); return; }
+            TextToSpeech t = me[0] != null ? me[0] : tts; if (t == null) return;
+            int r = t.setLanguage(Locale.UK); if (r < 0) r = t.setLanguage(Locale.US);
+            voices.clear();
+            try {
+                Set<Voice> all = t.getVoices();
+                if (all != null) for (Voice v : all) if ("en".equals(v.getLocale().getLanguage()) && !v.isNetworkConnectionRequired() && !v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) && ("GB".equals(v.getLocale().getCountry()) || "US".equals(v.getLocale().getCountry()))) voices.add(v);
+                Collections.sort(voices, new Comparator<Voice>() { @Override public int compare(Voice a, Voice b) {
+                    int x = a.getLocale().getCountry().compareTo(b.getLocale().getCountry()); if (x != 0) return x;   // GB birinchi
+                    x = b.getQuality() - a.getQuality(); return x != 0 ? x : a.getName().compareTo(b.getName()); } });
+            } catch (Exception ignored) { }
+            t.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                @Override public void onStart(String id) { }
+                @Override public void onDone(String id) { js("onSayEnd(" + id + ")"); }
+                @Override public void onError(String id) { js("onSayEnd(" + id + ")"); }
+            });
+            en = r >= 0 ? "ready" : "none"; js("onVoice()");
+        } });
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) {
+        if (code == MIC) { if (r.length > 0 && r[0] == PackageManager.PERMISSION_GRANTED) listen(askAuto, askMax); else js("onRec(null,0,false)"); }
+    }
+    @Override protected void onPause() { super.onPause(); silence(); Ear e = ear; if (e != null) { e.cancel = true; js("onRec(null,0,false)"); } js("onPause()"); }
+    @Override protected void onResume() { super.onResume(); if ("none".equals(en) && tts != null) { tts.shutdown(); en = "preparing"; startTts(); } js("onResume()"); }
+    @Override protected void onDestroy() {
+        Ear e = ear; if (e != null) e.cancel = true;
+        if (tts != null) tts.shutdown(); if (gapi != null) try { gapi.close(); } catch (Throwable ignored) { }
+        web = null; super.onDestroy();
+    }
+    @Override public void onBackPressed() {
+        web.evaluateJavascript("(function(){try{return Ustoz.onBack()}catch(e){return false}})()", new android.webkit.ValueCallback<String>() {
+            @Override public void onReceiveValue(String v) { if (!"true".equals(v)) moveTaskToBack(true); } });
+    }
+    private void silence() {
+        sayTok = -1; Gapiring g = gapi; if (g != null) try { g.stop(); } catch (Throwable ignored) { }
+        ui.post(new Runnable() { @Override public void run() { if (tts != null) tts.stop(); if (player != null) { try { player.release(); } catch (Exception ignored) { } player = null; } } });
+    }
+
+    // ---------------------------------------------------------------- mikrofon -> WAV
+    private void listen(boolean auto, int max) { Ear o = ear; if (o != null) o.cancel = true; Ear e = new Ear(auto, max); ear = e; e.start(); }
+    private class Ear extends Thread {
+        final boolean auto; final int max; volatile boolean stop, cancel;
+        Ear(boolean a, int m) { auto = a; max = m; }
+        @Override public void run() {
+            String name = "rec_" + System.currentTimeMillis() + ".wav"; File f = new File(media(), name);
+            AudioRecord r = null; long bytes = 0; boolean speech = false, ok = false;
+            try (RandomAccessFile o = new RandomAccessFile(f, "rw")) {
+                int min = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
+                r = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(min, RATE * 2));
+                o.write(new byte[44]); r.startRecording();
+                byte[] buf = new byte[3200]; double noise = 250; int loud = 0, quiet = 0, n; long t0 = System.currentTimeMillis();
+                while (!stop && !cancel && System.currentTimeMillis() - t0 < max * 1000L) {
+                    n = r.read(buf, 0, buf.length); if (n < 0) throw new Exception("mic " + n); if (n == 0) continue;
+                    o.write(buf, 0, n); bytes += n;
+                    long sum = 0; for (int i = 0; i + 1 < n; i += 2) { int v = (short) ((buf[i] & 255) | (buf[i + 1] << 8)); sum += (long) v * v; }
+                    double rms = Math.sqrt(sum / Math.max(1.0, n / 2.0)), gate = Math.max(380, noise * 2.6);
+                    if (rms > gate) { loud++; quiet = 0; if (loud >= 3) speech = true; } else { noise = noise * 0.95 + Math.min(rms, 1500) * 0.05; quiet++; if (quiet > 3 && !speech) loud = 0; }
+                    js("onLevel(" + String.format(Locale.US, "%.2f", Math.min(1, rms / 5000)) + ")");
+                    if (auto && speech && quiet > 20) break;                      // gapdan keyin 2 soniya jimlik
+                    if (auto && !speech && System.currentTimeMillis() - t0 > 12000) break;
+                }
+                ByteBuffer h = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN);
+                h.put("RIFF".getBytes()).putInt((int) (36 + bytes)).put("WAVEfmt ".getBytes()).putInt(16).putShort((short) 1).putShort((short) 1).putInt(RATE).putInt(RATE * 2).putShort((short) 2).putShort((short) 16).put("data".getBytes()).putInt((int) bytes);
+                o.seek(0); o.write(h.array()); ok = true;
+            } catch (Exception ignored) { } finally { if (r != null) { try { r.stop(); } catch (Exception ignored) { } r.release(); } }
+            if (ear == this) ear = null;
+            if (cancel) { f.delete(); return; }
+            js("onRec(" + (ok ? q(name) : "null") + "," + String.format(Locale.US, "%.1f", bytes / (RATE * 2.0)) + "," + speech + ")");
+        }
+    }
+
+    // ---------------------------------------------------------------- kamera va galereya
+    @Override protected void onActivityResult(int req, int res, final Intent data) {
+        if (req != CAM && req != GAL) return;
+        final Uri u = req == CAM ? PhotoProvider.URI : data == null ? null : data.getData();
+        if (res != RESULT_OK || u == null) { js("onPhoto(null,null)"); return; }
+        new Thread(new Runnable() { @Override public void run() {
+            try {
+                BitmapFactory.Options o = new BitmapFactory.Options(); o.inJustDecodeBounds = true;
+                try (InputStream in = getContentResolver().openInputStream(u)) { BitmapFactory.decodeStream(in, null, o); }
+                int big = Math.max(o.outWidth, o.outHeight), k = 1; while (big / (k * 2) >= 1900) k *= 2;
+                o = new BitmapFactory.Options(); o.inSampleSize = k; Bitmap b;
+                try (InputStream in = getContentResolver().openInputStream(u)) { b = BitmapFactory.decodeStream(in, null, o); }
+                int rot = 0; try (InputStream in = getContentResolver().openInputStream(u)) { int x = new ExifInterface(in).getAttributeInt(ExifInterface.TAG_ORIENTATION, 1); rot = x == 6 ? 90 : x == 3 ? 180 : x == 8 ? 270 : 0; } catch (Exception ignored) { }
+                Matrix m = new Matrix(); float z = Math.min(1f, 1900f / Math.max(b.getWidth(), b.getHeight())); m.postScale(z, z); m.postRotate(rot);
+                b = Bitmap.createBitmap(b, 0, 0, b.getWidth(), b.getHeight(), m, true);
+                String name = "photo_" + System.currentTimeMillis() + ".jpg";
+                try (FileOutputStream f = new FileOutputStream(new File(media(), name))) { b.compress(Bitmap.CompressFormat.JPEG, 84, f); }
+                float t = 240f / Math.max(b.getWidth(), b.getHeight()); ByteArrayOutputStream th = new ByteArrayOutputStream();
+                Bitmap.createScaledBitmap(b, Math.max(1, (int) (b.getWidth() * t)), Math.max(1, (int) (b.getHeight() * t)), true).compress(Bitmap.CompressFormat.JPEG, 70, th);
+                js("onPhoto(" + q(name) + "," + q("data:image/jpeg;base64," + Base64.encodeToString(th.toByteArray(), Base64.NO_WRAP)) + ")");
+            } catch (Throwable e) { js("onPhoto(null,null)"); }
+        } }).start();
+    }
+
+    private static byte[] readAll(InputStream in) throws Exception {
+        ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] b = new byte[65536]; int n; while ((n = in.read(b)) > 0) o.write(b, 0, n); return o.toByteArray();
+    }
+    private static final Pattern FILE = Pattern.compile("@@FILE:((?:rec|photo)_\\d+\\.(?:wav|jpg))@@");
+
+    private class Bridge {
+        @JavascriptInterface public void dataSave(String n, String j) {
+            if (!n.matches("[a-z]+\\.json")) return;
+            synchronized (MainActivity.this) { try { File t = new File(getFilesDir(), n + ".part"), f = new File(getFilesDir(), n); try (FileOutputStream o = new FileOutputStream(t)) { o.write(j.getBytes("UTF-8")); o.getFD().sync(); } t.renameTo(f); } catch (Exception ignored) { } }
+        }
+        @JavascriptInterface public String dataLoad(String n) { if (!n.matches("[a-z]+\\.json")) return ""; try (FileInputStream i = new FileInputStream(new File(getFilesDir(), n))) { return new String(readAll(i), "UTF-8"); } catch (Exception e) { return ""; } }
+
+        /** HTTPS so'rov; matndagi @@FILE:nom@@ o'rniga fayl base64 holida qo'yiladi */
+        @JavascriptInterface public void http(final String id, final String method, final String url, final String headers, final String body) {
+            new Thread(new Runnable() { @Override public void run() {
+                HttpURLConnection c = null;
+                try {
+                    if (!url.startsWith("https://")) throw new Exception("https");
+                    c = (HttpURLConnection) new URL(url).openConnection(); c.setConnectTimeout(15000); c.setReadTimeout(110000); c.setRequestMethod(method);
+                    JSONObject h = new JSONObject(headers); for (Iterator<String> i = h.keys(); i.hasNext(); ) { String k = i.next(); c.setRequestProperty(k, h.getString(k)); }
+                    if (body.length() > 0) {
+                        c.setDoOutput(true);
+                        try (OutputStream o = c.getOutputStream()) {
+                            Matcher m = FILE.matcher(body); int at = 0;
+                            while (m.find()) { o.write(body.substring(at, m.start()).getBytes("UTF-8")); try (FileInputStream f = new FileInputStream(new File(media(), m.group(1)))) { o.write(Base64.encode(readAll(f), Base64.NO_WRAP)); } at = m.end(); }
+                            o.write(body.substring(at).getBytes("UTF-8"));
+                        }
+                    }
+                    int code = c.getResponseCode(); InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
+                    js("onHttp(" + q(id) + "," + code + "," + q(in == null ? "" : new String(readAll(in), "UTF-8")) + ")");
+                } catch (Exception e) { js("onHttp(" + q(id) + ",0," + q(String.valueOf(e)) + ")"); } finally { if (c != null) c.disconnect(); }
+            } }).start();
+        }
+
+        // ---- ovoz
+        @JavascriptInterface public String uzState() { return uz; }
+        @JavascriptInterface public String enState() { return en; }
+        @JavascriptInterface public void sayUz(final int tok, final String text, final String voice, final String role, final String manner) {
+            final Gapiring g = gapi; sayTok = tok; if (g == null) { js("onSayEnd(" + tok + ")"); return; }
+            final kotlin.jvm.functions.Function0<Unit> end = new kotlin.jvm.functions.Function0<Unit>() { @Override public Unit invoke() { if (sayTok == tok) js("onSayEnd(" + tok + ")"); return Unit.INSTANCE; } };
+            try { g.play(text, voice, role, manner, 1, null, false, false, end); }
+            catch (Throwable t) { try { g.play(text, voice, role, null, 1, null, false, false, end); } catch (Throwable t2) { js("onSayEnd(" + tok + ")"); } }
+        }
+        @JavascriptInterface public void sayEn(final int tok, final String text, final float rate, final int who) {
+            sayTok = tok;
+            ui.post(new Runnable() { @Override public void run() {
+                if (sayTok != tok) return;
+                if (!"ready".equals(en)) { js("onSayEnd(" + tok + ")"); return; }
+                boolean many = voices.size() > 1;
+                try { if (!voices.isEmpty()) tts.setVoice(voices.get(who % voices.size())); } catch (Exception ignored) { }
+                tts.setPitch(new float[]{1f, many ? 1.06f : 1.3f, many ? 0.94f : 0.8f, many ? 1f : 1.15f}[who % 4]); tts.setSpeechRate(rate * 0.93f);
+                if (tts.speak(text, TextToSpeech.QUEUE_FLUSH, new Bundle(), String.valueOf(tok)) != TextToSpeech.SUCCESS) js("onSayEnd(" + tok + ")");
+            } });
+        }
+        @JavascriptInterface public void stopSay() { silence(); }
+        @JavascriptInterface public void installEn() { ui.post(new Runnable() { @Override public void run() { try { startActivity(new Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)); } catch (Exception e) { try { startActivity(new Intent("com.android.settings.TTS_SETTINGS")); } catch (Exception ignored) { } } } }); }
+        @JavascriptInterface public void beep() { try { final ToneGenerator t = new ToneGenerator(AudioManager.STREAM_MUSIC, 80); t.startTone(ToneGenerator.TONE_PROP_BEEP, 180); ui.postDelayed(new Runnable() { @Override public void run() { t.release(); } }, 400); } catch (Exception ignored) { } }
+
+        // ---- mikrofon
+        @JavascriptInterface public void recStart(final boolean auto, final int max) {
+            ui.post(new Runnable() { @Override public void run() {
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { askAuto = auto; askMax = max; requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, MIC); }
+                else listen(auto, max);
+            } });
+        }
+        @JavascriptInterface public void recStop() { Ear e = ear; if (e != null) e.stop = true; }
+        @JavascriptInterface public void recCancel() { Ear e = ear; if (e != null) { e.cancel = true; ear = null; } }
+        @JavascriptInterface public void playRec(final String n) {
+            if (!n.matches("rec_\\d+\\.wav")) return;
+            ui.post(new Runnable() { @Override public void run() { try { if (player != null) player.release(); player = new MediaPlayer(); player.setDataSource(new File(media(), n).getPath()); player.prepare(); player.start(); } catch (Exception ignored) { } } });
+        }
+
+        // ---- kamera
+        @JavascriptInterface public void photo(final boolean camera) {
+            ui.post(new Runnable() { @Override public void run() {
+                try {
+                    if (camera) {
+                        PhotoProvider.file(MainActivity.this).delete(); PhotoProvider.file(MainActivity.this).createNewFile();
+                        Intent i = new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, PhotoProvider.URI).addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        i.setClipData(ClipData.newRawUri("", PhotoProvider.URI)); startActivityForResult(i, CAM);
+                    } else startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), GAL);
+                } catch (Exception e) { js("onPhoto(null,null)"); }
+            } });
+        }
+
+        // ---- eslatmalar
+        @JavascriptInterface public void setReminders(String j) { Reminder.prefs(MainActivity.this).edit().putString("list", j).apply(); Reminder.schedule(MainActivity.this); }
+        @JavascriptInterface public void status(String day, int lessons, int hw) { Reminder.prefs(MainActivity.this).edit().putString("day", day).putInt("lessons", lessons).putInt("hw", hw).apply(); }
+        @JavascriptInterface public void testReminder() { askNotify(); Reminder.show(MainActivity.this, 3, "DARS BOSHLANDI!", "Ustoz kutyapti. Eslatma ishlayapti, bahona qolmadi!"); }
+        @JavascriptInterface public void askNotify() { if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) ui.post(new Runnable() { @Override public void run() { requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, NOTE); } }); }
+        @JavascriptInterface public void battery() { ui.post(new Runnable() { @Override public void run() { try { startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName()))); } catch (Exception e) { try { startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); } catch (Exception ignored) { } } } }); }
+        @JavascriptInterface public void lessonOn(final boolean b) { ui.post(new Runnable() { @Override public void run() { if (b) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); } }); }
+        @JavascriptInterface public void openUrl(final String u) { if (u.startsWith("https://")) ui.post(new Runnable() { @Override public void run() { try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(u))); } catch (Exception ignored) { } } }); }
+    }
+}
