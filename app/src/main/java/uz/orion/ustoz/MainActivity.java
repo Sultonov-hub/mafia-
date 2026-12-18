@@ -13,6 +13,9 @@ import android.media.AudioFormat;
 import android.media.AudioManager;
 import android.media.AudioRecord;
 import android.media.ExifInterface;
+import android.media.MediaCodec;
+import android.media.MediaCodecInfo;
+import android.media.MediaFormat;
 import android.media.MediaPlayer;
 import android.media.MediaRecorder;
 import android.media.ToneGenerator;
@@ -42,11 +45,9 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.io.RandomAccessFile;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -155,16 +156,16 @@ public class MainActivity extends Activity {
         final boolean auto; final int max; volatile boolean stop, cancel;
         Ear(boolean a, int m) { auto = a; max = m; }
         @Override public void run() {
-            String name = "rec_" + System.currentTimeMillis() + ".wav"; File f = new File(media(), name);
+            String name = "rec_" + System.currentTimeMillis() + ".aac"; File f = new File(media(), name);
             AudioRecord r = null; long bytes = 0; boolean speech = false, ok = false;
-            try (RandomAccessFile o = new RandomAccessFile(f, "rw")) {
+            try (Aac o = new Aac(f)) {
                 int min = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
                 r = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(min, RATE * 2));
-                o.write(new byte[44]); r.startRecording();
+                r.startRecording();
                 byte[] buf = new byte[3200]; double noise = 250; int loud = 0, quiet = 0, n; long t0 = System.currentTimeMillis();
                 while (!stop && !cancel && System.currentTimeMillis() - t0 < max * 1000L) {
                     n = r.read(buf, 0, buf.length); if (n < 0) throw new Exception("mic " + n); if (n == 0) continue;
-                    o.write(buf, 0, n); bytes += n;
+                    o.pcm(buf, n); bytes += n;
                     long sum = 0; for (int i = 0; i + 1 < n; i += 2) { int v = (short) ((buf[i] & 255) | (buf[i + 1] << 8)); sum += (long) v * v; }
                     double rms = Math.sqrt(sum / Math.max(1.0, n / 2.0)), gate = Math.max(380, noise * 2.6);
                     if (rms > gate) { loud++; quiet = 0; if (loud >= 3) speech = true; } else { noise = noise * 0.95 + Math.min(rms, 1500) * 0.05; quiet++; if (quiet > 3 && !speech) loud = 0; }
@@ -172,9 +173,7 @@ public class MainActivity extends Activity {
                     if (auto && speech && quiet > 20) break;                      // gapdan keyin 2 soniya jimlik
                     if (auto && !speech && System.currentTimeMillis() - t0 > 12000) break;
                 }
-                ByteBuffer h = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN);
-                h.put("RIFF".getBytes()).putInt((int) (36 + bytes)).put("WAVEfmt ".getBytes()).putInt(16).putShort((short) 1).putShort((short) 1).putInt(RATE).putInt(RATE * 2).putShort((short) 2).putShort((short) 16).put("data".getBytes()).putInt((int) bytes);
-                o.seek(0); o.write(h.array()); ok = true;
+                ok = true;
             } catch (Exception ignored) { } finally { if (r != null) { try { r.stop(); } catch (Exception ignored) { } r.release(); } }
             if (ear == this) ear = null;
             if (cancel) { f.delete(); return; }
@@ -191,14 +190,14 @@ public class MainActivity extends Activity {
             try {
                 BitmapFactory.Options o = new BitmapFactory.Options(); o.inJustDecodeBounds = true;
                 try (InputStream in = getContentResolver().openInputStream(u)) { BitmapFactory.decodeStream(in, null, o); }
-                int big = Math.max(o.outWidth, o.outHeight), k = 1; while (big / (k * 2) >= 1900) k *= 2;
+                int big = Math.max(o.outWidth, o.outHeight), k = 1; while (big / (k * 2) >= 1500) k *= 2;
                 o = new BitmapFactory.Options(); o.inSampleSize = k; Bitmap b;
                 try (InputStream in = getContentResolver().openInputStream(u)) { b = BitmapFactory.decodeStream(in, null, o); }
                 int rot = 0; try (InputStream in = getContentResolver().openInputStream(u)) { int x = new ExifInterface(in).getAttributeInt(ExifInterface.TAG_ORIENTATION, 1); rot = x == 6 ? 90 : x == 3 ? 180 : x == 8 ? 270 : 0; } catch (Exception ignored) { }
-                Matrix m = new Matrix(); float z = Math.min(1f, 1900f / Math.max(b.getWidth(), b.getHeight())); m.postScale(z, z); m.postRotate(rot);
+                Matrix m = new Matrix(); float z = Math.min(1f, 1500f / Math.max(b.getWidth(), b.getHeight())); m.postScale(z, z); m.postRotate(rot);
                 b = Bitmap.createBitmap(b, 0, 0, b.getWidth(), b.getHeight(), m, true);
                 String name = "photo_" + System.currentTimeMillis() + ".jpg";
-                try (FileOutputStream f = new FileOutputStream(new File(media(), name))) { b.compress(Bitmap.CompressFormat.JPEG, 84, f); }
+                try (FileOutputStream f = new FileOutputStream(new File(media(), name))) { b.compress(Bitmap.CompressFormat.JPEG, 74, f); }
                 float t = 240f / Math.max(b.getWidth(), b.getHeight()); ByteArrayOutputStream th = new ByteArrayOutputStream();
                 Bitmap.createScaledBitmap(b, Math.max(1, (int) (b.getWidth() * t)), Math.max(1, (int) (b.getHeight() * t)), true).compress(Bitmap.CompressFormat.JPEG, 70, th);
                 js("onPhoto(" + q(name) + "," + q("data:image/jpeg;base64," + Base64.encodeToString(th.toByteArray(), Base64.NO_WRAP)) + ")");
@@ -209,7 +208,54 @@ public class MainActivity extends Activity {
     private static byte[] readAll(InputStream in) throws Exception {
         ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] b = new byte[65536]; int n; while ((n = in.read(b)) > 0) o.write(b, 0, n); return o.toByteArray();
     }
-    private static final Pattern FILE = Pattern.compile("@@FILE:((?:rec|photo)_\\d+\\.(?:wav|jpg))@@");
+    private static final Pattern FILE = Pattern.compile("@@FILE:((?:rec|photo)_\\d+\\.(?:aac|jpg))@@");
+
+    private final java.util.concurrent.ConcurrentHashMap<String, HttpURLConnection> live = new java.util.concurrent.ConcurrentHashMap<String, HttpURLConnection>();
+    private void send(HttpURLConnection c, String body) throws Exception {
+        c.setDoOutput(true);
+        try (OutputStream o = c.getOutputStream()) {
+            Matcher m = FILE.matcher(body); int at = 0;
+            while (m.find()) { o.write(body.substring(at, m.start()).getBytes("UTF-8")); try (FileInputStream f = new FileInputStream(new File(media(), m.group(1)))) { o.write(Base64.encode(readAll(f), Base64.NO_WRAP)); } at = m.end(); }
+            o.write(body.substring(at).getBytes("UTF-8"));
+        }
+    }
+
+    /** Ovozni 24 kbit/s AAC (ADTS) ga siqadi: WAV dan o'n barobar yengil */
+    private static class Aac implements java.io.Closeable {
+        private final MediaCodec k; private final FileOutputStream f; private final MediaCodec.BufferInfo bi = new MediaCodec.BufferInfo(); private long sent = 0;
+        Aac(File file) throws Exception {
+            f = new FileOutputStream(file); k = MediaCodec.createEncoderByType("audio/mp4a-latm");
+            MediaFormat m = MediaFormat.createAudioFormat("audio/mp4a-latm", RATE, 1);
+            m.setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC); m.setInteger(MediaFormat.KEY_BIT_RATE, 24000); m.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 8192);
+            k.configure(m, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE); k.start();
+        }
+        void pcm(byte[] b, int n) throws Exception {
+            int at = 0, idle = 0;
+            while (at < n) {
+                int i = k.dequeueInputBuffer(10000);
+                if (i >= 0) { ByteBuffer d = k.getInputBuffer(i); d.clear(); int s = Math.min(d.remaining(), n - at); d.put(b, at, s); k.queueInputBuffer(i, 0, s, sent * 1000000L / (RATE * 2), 0); sent += s; at += s; idle = 0; }
+                else if (++idle > 200) throw new Exception("aac");
+                drain(0);
+            }
+        }
+        private boolean drain(long wait) throws Exception {
+            int i;
+            while ((i = k.dequeueOutputBuffer(bi, wait)) != MediaCodec.INFO_TRY_AGAIN_LATER) {
+                if (i < 0) continue;
+                if (bi.size > 0 && (bi.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
+                    byte[] d = new byte[bi.size]; ByteBuffer o = k.getOutputBuffer(i); o.position(bi.offset); o.get(d); int len = d.length + 7;
+                    // ADTS: MPEG-4, LC, 16 kHz (indeks 8), mono
+                    f.write(new byte[]{(byte) 0xFF, (byte) 0xF1, (byte) ((1 << 6) | (8 << 2)), (byte) ((1 << 6) | (len >> 11)), (byte) (len >> 3), (byte) (((len & 7) << 5) | 0x1F), (byte) 0xFC}); f.write(d);
+                }
+                k.releaseOutputBuffer(i, false); if ((bi.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) return true;
+            }
+            return false;
+        }
+        @Override public void close() throws java.io.IOException {
+            try { int i = -1; for (int t = 0; t < 100 && i < 0; t++) { i = k.dequeueInputBuffer(10000); drain(0); } if (i >= 0) { k.queueInputBuffer(i, 0, 0, sent * 1000000L / (RATE * 2), MediaCodec.BUFFER_FLAG_END_OF_STREAM); for (int t = 0; t < 100 && !drain(10000); t++) { } } k.stop(); } catch (Exception ignored) { }
+            finally { k.release(); f.close(); }
+        }
+    }
 
     private class Bridge {
         @JavascriptInterface public void dataSave(String n, String j) {
@@ -218,21 +264,34 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public String dataLoad(String n) { if (!n.matches("[a-z]+\\.json")) return ""; try (FileInputStream i = new FileInputStream(new File(getFilesDir(), n))) { return new String(readAll(i), "UTF-8"); } catch (Exception e) { return ""; } }
 
+        /** Javobni bo'laklab o'qiydi (SSE): har bir "data:" qatori darhol ekranga boradi */
+        @JavascriptInterface public void httpStream(final String id, final String url, final String headers, final String body) {
+            new Thread(new Runnable() { @Override public void run() {
+                HttpURLConnection c = null;
+                try {
+                    if (!url.startsWith("https://")) throw new Exception("https");
+                    c = (HttpURLConnection) new URL(url).openConnection(); live.put(id, c); c.setConnectTimeout(9000); c.setReadTimeout(60000); c.setRequestMethod("POST");
+                    JSONObject h = new JSONObject(headers); for (Iterator<String> i = h.keys(); i.hasNext(); ) { String k = i.next(); c.setRequestProperty(k, h.getString(k)); }
+                    send(c, body); int code = c.getResponseCode();
+                    if (code >= 400) { InputStream in = c.getErrorStream(); js("onHttp(" + q(id) + "," + code + "," + q(in == null ? "" : new String(readAll(in), "UTF-8")) + ")"); return; }
+                    java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(c.getInputStream(), "UTF-8")); String l;
+                    while ((l = r.readLine()) != null) if (l.startsWith("data:")) js("onData(" + q(id) + "," + q(l.substring(5)) + ")");
+                    js("onHttp(" + q(id) + ",200,'')");
+                } catch (Exception e) { js("onHttp(" + q(id) + ",0," + q(String.valueOf(e)) + ")"); } finally { live.remove(id); if (c != null) c.disconnect(); }
+            } }).start();
+        }
+        @JavascriptInterface public void httpStop(final String id) { new Thread(new Runnable() { @Override public void run() { HttpURLConnection c = live.remove(id); if (c != null) c.disconnect(); } }).start(); }
+
         /** HTTPS so'rov; matndagi @@FILE:nom@@ o'rniga fayl base64 holida qo'yiladi */
         @JavascriptInterface public void http(final String id, final String method, final String url, final String headers, final String body) {
             new Thread(new Runnable() { @Override public void run() {
                 HttpURLConnection c = null;
                 try {
                     if (!url.startsWith("https://")) throw new Exception("https");
-                    c = (HttpURLConnection) new URL(url).openConnection(); c.setConnectTimeout(15000); c.setReadTimeout(110000); c.setRequestMethod(method);
+                    c = (HttpURLConnection) new URL(url).openConnection(); c.setConnectTimeout(9000); c.setReadTimeout(110000); c.setRequestMethod(method);
                     JSONObject h = new JSONObject(headers); for (Iterator<String> i = h.keys(); i.hasNext(); ) { String k = i.next(); c.setRequestProperty(k, h.getString(k)); }
                     if (body.length() > 0) {
-                        c.setDoOutput(true);
-                        try (OutputStream o = c.getOutputStream()) {
-                            Matcher m = FILE.matcher(body); int at = 0;
-                            while (m.find()) { o.write(body.substring(at, m.start()).getBytes("UTF-8")); try (FileInputStream f = new FileInputStream(new File(media(), m.group(1)))) { o.write(Base64.encode(readAll(f), Base64.NO_WRAP)); } at = m.end(); }
-                            o.write(body.substring(at).getBytes("UTF-8"));
-                        }
+                        send(c, body);
                     }
                     int code = c.getResponseCode(); InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
                     js("onHttp(" + q(id) + "," + code + "," + q(in == null ? "" : new String(readAll(in), "UTF-8")) + ")");
@@ -274,7 +333,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void recStop() { Ear e = ear; if (e != null) e.stop = true; }
         @JavascriptInterface public void recCancel() { Ear e = ear; if (e != null) { e.cancel = true; ear = null; } }
         @JavascriptInterface public void playRec(final String n) {
-            if (!n.matches("rec_\\d+\\.wav")) return;
+            if (!n.matches("rec_\\d+\\.aac")) return;
             ui.post(new Runnable() { @Override public void run() { try { if (player != null) player.release(); player = new MediaPlayer(); player.setDataSource(new File(media(), n).getPath()); player.prepare(); player.start(); } catch (Exception ignored) { } } });
         }
 

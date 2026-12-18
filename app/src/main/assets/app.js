@@ -121,17 +121,19 @@ function parse(t) {
 }
 function mood(t) { return /(uyat|dangasa|bahona|noto'g'ri|ey[,!]|xato!|yo'q!)/i.test(t) ? 'qattiq' : 'tushuntir'; }
 // ctx: { hist, sys, draw }
-async function talk(ctx, m) {          // m: {text} yoki {audio, sec} ; hidden: ko'rinmaydigan ko'rsatma
+V.moodOf = function (t) { return mood(t); };
+function clean(t) { if (/^\s*\[esh/i.test(t) && !/\[\/eshitdim\]/i.test(t)) return ''; return t.replace(/\[eshitdim\][\s\S]*?\[\/eshitdim\]/i, '').replace(/\[xato[\s\S]*$/i, '').replace(/^\s+/, ''); }
+async function talk(ctx, m, onT) {          // m: {text} yoki {audio, sec} ; hidden: ko'rinmaydigan ko'rsatma
   if (ctx.busy) return null; ctx.busy = true; touch();
   var me = { role: 'me', text: m.text || '', hidden: !!m.hidden }; ctx.hist.push(me); if (ctx.draw) ctx.draw();
   try {
-    var h = ctx.hist.filter(function (x) { return x.role !== 'sys'; }).slice(-26), ms = h.map(function (x) { return { role: x.role, text: x.text || (x.role === 'me' ? '(ovozli xabar)' : '...') }; });
-    while (ms.length && ms[0].role !== 'me') ms.shift();
-    if (m.audio) ms[ms.length - 1] = { role: 'me', files: [{ name: m.audio, mime: 'audio/wav' }], text: "(O'quvchining ovozli javobi. Avval [eshitdim] yoz.)" };
-    var o = parse(await AI.ask({ sys: ctx.sys(), msgs: ms, temp: 0.75, max: 4096 }));
+    var h = ctx.hist.filter(function (x) { return x.role !== 'sys'; }).slice(-16), ms = h.map(function (x) { return { role: x.role, text: x.text || (x.role === 'me' ? '(ovozli xabar)' : '...') }; });
+    ms = ms.reduce(function (a, x) { var l = a[a.length - 1]; if (l && l.role === x.role) l.text += '\n' + x.text; else a.push(x); return a; }, []); if (ms[0].role !== 'me') ms.unshift({ role: 'me', text: '(Davom etamiz.)' });
+    if (m.audio) ms[ms.length - 1] = { role: 'me', files: [{ name: m.audio, mime: 'audio/aac' }], text: "(O'quvchining ovozli javobi. Avval [eshitdim] yoz.)" };
+    ctx.live = ''; var raw = await AI.ask({ sys: ctx.sys(), msgs: ms, temp: 0.75, max: 2048, onText: function (t) { var c = clean(t), h = t.match(/\[eshitdim\]([\s\S]*?)\[\/eshitdim\]/i); if (h && m.audio && !me.text) me.text = h[1].trim(); ctx.live = c; touch(); if (onT) onT(c); if (ctx.drawLive) ctx.drawLive(); } }), o = parse(raw); ctx.live = '';
     if (m.audio) me.text = o.heard || '(ovoz eshitilmadi)';
     ctx.hist.push({ role: 'ai', text: o.text }); addErrs(o.errs); ctx.busy = false; C.save(); touch(); if (ctx.draw) ctx.draw(); return o.text;
-  } catch (e) { ctx.busy = false; ctx.hist.splice(ctx.hist.indexOf(me), 1); if (ctx.draw) ctx.draw(); if (m.text && !m.hidden && ctx.restore) ctx.restore(m.text); throw e; }
+  } catch (e) { ctx.busy = false; ctx.live = ''; ctx.hist.splice(ctx.hist.indexOf(me), 1); if (ctx.draw) ctx.draw(); if (m.text && !m.hidden && ctx.restore) ctx.restore(m.text); throw e; }
 }
 function chatView(box, ctx) {          // yozma suhbat oynasi, mikrofon bilan
   box.className = 'cv'; box.style.cssText = 'flex:1;display:flex;flex-direction:column;min-height:0';
@@ -140,13 +142,17 @@ function chatView(box, ctx) {          // yozma suhbat oynasi, mikrofon bilan
   ctx.restore = function (t) { ta.value = t; };
   ctx.draw = function () {
     if (!b.isConnected) return;
-    b.innerHTML = ctx.hist.map(function (x, i) { return x.hidden ? '' : '<div class="m ' + x.role + '">' + rich(x.text || '...') + (x.role === 'ai' ? '<button class="re" data-i="' + i + '">Qayta eshitish</button>' : '') + '</div>'; }).join('') + (ctx.busy ? '<div class="m ai dots">Ustoz tekshiryapti</div>' : '') + (!ctx.busy && !ctx.hist.some(function (x) { return x.role === 'ai'; }) ? '<button class="btn line" data-retry>Ustozni chaqirish</button>' : '');
+    b.innerHTML = ctx.hist.map(function (x, i) { return x.hidden ? '' : '<div class="m ' + x.role + '">' + rich(x.text || '...') + (x.role === 'ai' ? '<button class="re" data-i="' + i + '">Qayta eshitish</button>' : '') + '</div>'; }).join('') + (ctx.busy ? '<div class="m ai lv2 dots">Ustoz tekshiryapti</div>' : '') + (ctx.fail && !ctx.busy ? '<div class="card"><b>Ustozdan javob kelmadi</b><p class="mut" style="margin:4px 0 0">' + esc(ctx.fail.msg) + '</p><button class="btn" data-re>Qayta yuborish</button><button class="btn line" data-off>Internetsiz mashq qilish</button></div>' : '') + (!ctx.busy && !ctx.fail && !ctx.hist.some(function (x) { return x.role === 'ai'; }) ? '<button class="btn line" data-retry>Ustozni chaqirish</button>' : '');
+    on(b, '[data-re]', function () { var m = ctx.fail.m; ctx.fail = null; ta.value = ''; send(m); }); on(b, '[data-off]', function () { ctx.fail = null; drill(ctx, offEx()); });
     on(b, '[data-i]', function (x) { var t = ctx.hist[+x.dataset.i].text; V.say(t, mood(t)); }); on(b, '[data-retry]', function () { if (ctx.open) ctx.open(); }); b.scrollTop = b.scrollHeight;
   };
-  async function send(m) { try { var t = await talk(ctx, m); if (t && b.isConnected && !$('.vm')) V.say(t, mood(t)); } catch (e) { oops(e); } }
+  ctx.drawLive = function () { var d = $('.lv2', b); if (!d || !ctx.live) return; d.classList.remove('dots'); d.innerHTML = rich(ctx.live.replace(/\[[^\]]*$/, '')); b.scrollTop = b.scrollHeight; };
+  async function send(m) { ctx.fail = null; var sp = !$('.vm'); if (sp) V.open(); try { var t = await talk(ctx, m, function (c) { if (sp) V.feed(c); }); if (t == null) { if (sp) V.stop(); return; } if (sp && b.isConnected) { V.feed(t, true); V.close(); } else V.stop();
+      if (ctx.dr && m.audio) { var h = ctx.hist.filter(function (x) { return x.role === 'me'; }).pop(), x = ctx.dr.ex[ctx.dr.i]; if (x && x.a.some(function (a) { return (' ' + T.norm(h.text) + ' ').indexOf(' ' + T.norm(a) + ' ') >= 0; })) { ctx.dr.ok++; ctx.dr.i++; askEx(ctx, "To'g'ri. "); } }
+    } catch (e) { V.stop(); if (e && (e.kind === 'key' || !e.msg)) return oops(e); e.m = m; ctx.fail = e; if (b.isConnected) ctx.draw(); } }
   ctx.send = send;
   ta.oninput = function () { touch(); ta.style.height = 'auto'; ta.style.height = Math.min(120, ta.scrollHeight + 3) + 'px'; };
-  on(box, '[data-send]', function () { var t = ta.value.trim(); if (!t || ctx.busy) return; ta.value = ''; ta.style.height = ''; V.stop(); send({ text: t }); });
+  on(box, '[data-send]', function () { var t = ta.value.trim(); if (!t || ctx.busy) return; ta.value = ''; ta.style.height = ''; V.stop(); if (ctx.dr && ctx.dr.ex[ctx.dr.i] && !/\?\s*$|^(nega|nima|tushun|qanday|bilma)/i.test(t)) answerEx(ctx, t); else send({ text: t }); });
   on(box, '[data-mic]', function () { if (ctx.busy) return; if (rec) { C.Rec.stop(); return; } rec = true; mic.classList.add('rec'); mic.innerHTML = ic('stop');
     C.Rec.start(false, 120, function (name, sec, ok) { rec = false; mic.classList.remove('rec'); mic.innerHTML = ic('mic'); if (!name) return; if (!ok || sec < 0.6) { ctx.hist.push({ role: 'sys', text: 'Ovozing eshitilmadi. Balandroq gapir!' }); ctx.draw(); return; } send({ audio: name }); }); });
   on(box, '[data-vm]', function () { voiceMode(ctx); }); ctx.draw();
@@ -159,12 +165,13 @@ function voiceMode(ctx) {
   over.innerHTML = '<div class="st"></div>' + face(true) + '<div class="cap"></div><div class="ctr"><div class="lv"><i></i></div><div class="row" style="justify-content:center;gap:26px"><button class="ic gh" data-x aria-label="Yopish">' + ic('x') + '</button><button class="ic red" data-m aria-label="Gapirish">' + ic('mic') + '</button></div></div>';
   var st = $('.st', over), cap = $('.cap', over), lv = $('.lv i', over), mb = $('[data-m]', over);
   function say(t) { if (!live) return; st.textContent = 'Ustoz gapiryapti'; cap.innerHTML = rich(t); cap.scrollTop = 0; V.say(t, mood(t), function () { if (live) listen(); }); }
+  ctx.dr = null; ctx.fail = null;
   function listen() { if (!live) return; held = true; st.textContent = 'Gapir, eshityapman'; mb.classList.add('rec'); mb.innerHTML = ic('stop');
     C.Rec.start(true, 90, function (name, sec, ok) { held = false; mb.classList.remove('rec'); mb.innerHTML = ic('mic'); lv.style.width = 0; if (!live) return;
       if (!name) { st.textContent = 'Gapirish uchun mikrofonni bos'; return; } if (!ok) { var t = pick(["Nega jimsan? Gapir!", "Eshitmadim. Balandroq gapir!"]); silent++; if (silent > 2) { st.textContent = 'Gapirish uchun mikrofonni bos'; silent = 0; return; } say(t); return; }
       silent = 0; step({ audio: name }); }, function (l) { lv.style.width = Math.min(100, l * 100) + '%'; }); }
   var silent = 0;
-  async function step(m) { st.textContent = 'Ustoz tekshiryapti'; try { var t = await talk(ctx, m); if (t) say(t); } catch (e) { if (live) { st.textContent = ''; cap.textContent = (e && e.msg) || 'Xato yuz berdi.'; } } }
+  async function step(m) { st.textContent = 'Ustoz tekshiryapti'; V.open(); try { var t = await talk(ctx, m, function (c) { if (!live) return; st.textContent = 'Ustoz gapiryapti'; cap.innerHTML = rich(c.replace(/\[[^\]]*$/, '')); V.feed(c); }); if (t && live) { cap.innerHTML = rich(t); V.feed(t, true); V.close(function () { if (live) listen(); }); } else V.stop(); } catch (e) { V.stop(); if (live) { st.textContent = ''; cap.textContent = (e && e.msg) || 'Xato yuz berdi.'; } } }
   on(over, '[data-x]', function () { quit(); }); function quit() { live = false; V.stop(); C.Rec.cancel(); close(); if (ctx.draw) ctx.draw(); C.saveNow(); } over.quit = quit;
   on(over, '[data-m]', function () { if (held) { C.Rec.stop(); return; } if (ctx.busy) return; V.stop(); listen(); });
   var last = ctx.hist[ctx.hist.length - 1]; if (last && last.role === 'ai' && ctx.draw) say(last.text); else step({ text: ctx.first || "(O'quvchi ovozli rejimni ochdi. Davom et.)", hidden: true });
@@ -210,20 +217,36 @@ function block() {
   if (b.k === 'hw' || b.k === 'gr') {
     var prev = S.hw[0], rep = !prev ? "Bu birinchi dars, vazifa hali berilmagan. Tanish: ustoz tartib-qoidalarini ayt (har kuni dars, uy vazifasi qo'lda yoziladi, suratga olib topshiriladi, bahona yo'q), keyin o'quvchini inglizcha o'zi haqida gapirtir." :
       "Oldingi vazifa natijasi: " + prev.items.map(function (i) { return i.t + ' — ' + (i.st === 'new' ? 'TOPSHIRILMAGAN' : (i.score + '%' + (i.st === 'ok' ? '' : ', QAYTA QILISHI KERAK'))); }).join('; ') + ". Topshirmaganini qattiq koyi va sababini so'ra. Keyin o'tgan mavzu (" + prev.g + ") va xatolari bo'yicha og'zaki so'roq qil: birma-bir 5-6 savol, inglizcha gap tuzdir.";
-    var gr = "YANGI MAVZU: " + d.g + ". E'tibor: " + d.gp + ". Mavzu so'zlari: " + d.t + ". Reja: 1) qoidani o'zbekcha sodda tushuntir, formula va misol; 2) eng ko'p xatolarni ko'rsat; 3) osondan qiyinga birma-bir kamida 8 ta mashq (bo'shliq to'ldirish, xatoni topish, o'zbekchadan tarjima, o'z gapini tuzish); 4) oxirida qisqa tekshiruv. Qoidani bir xabarda to'kib tashlama, bo'lib-bo'lib tushuntir.";
+    var gr = "YANGI MAVZU: " + d.g + ". E'tibor: " + d.gp + ". Mavzu so'zlari: " + d.t + ". Qoida va 6 ta boshlang'ich mashqni ilova allaqachon berdi (suhbatda ko'rinadi), ularni takrorlama, davom et. Reja: 1) o'quvchi tushunmagan joyini sodda tushuntir; 2) eng ko'p xatolarni ko'rsat; 3) osondan qiyinga birma-bir kamida 8 ta mashq (bo'shliq to'ldirish, xatoni topish, o'zbekchadan tarjima, o'z gapini tuzish); 4) oxirida qisqa tekshiruv. Qoidani bir xabarda to'kib tashlama, bo'lib-bo'lib tushuntir.";
     var ctx = lctx(b.k === 'hw' ? rep : gr, b.k === 'hw' ? "(Dars boshlandi. Davomatni belgila va uy vazifasini so'ra.)" : "(Yangi bosqich: yangi mavzuni boshla.)");
-    chatView(box, ctx); if (L.op !== L.blk) { L.op = L.blk; ctx.open(); }
+    chatView(box, ctx); if (L.op !== L.blk || !L.hist.length) { L.op = L.blk;      // birinchi so'z ilovaning o'zida: kutish yo'q
+      if (b.k === 'hw') { var bad = prev ? prev.items.filter(function (i) { return i.st !== 'ok'; }) : []; teach(ctx, !prev ? "Joyingga o'tir" + (S.name ? ", " + S.name : '') + "! Men Orion ustozman. Tartib shunday: har kuni dars, uy vazifasi qo'lda yoziladi, suratga olib topshiriladi, bahona o'tmaydi. Endi o'zingni tanishtir: ismingni, yoshingni va nega ingliz tili kerakligini inglizcha to'liq gaplar bilan yoz yoki ayt. Boshla: [en]My name is...[/en]" :
+        bad.length ? "Dars boshlandi. Uy vazifasi qani? Topshirilmagan yoki qayta qilinadigani " + bad.length + " ta: " + bad.map(function (i) { return i.t; }).join(', ') + ". Uyat! Nega qilmaganingni inglizcha ikkita gap bilan tushuntir!" : "Dars boshlandi. Uy vazifasini topshiribsan, bu safar koyimayman. Endi o'tgan mavzudan so'rayman: " + prev.g + ". Shu qoidaga uchta inglizcha gap tuz. Vaqt ketyapti!"); warm(L, d); }
+      else { teach(ctx, "Yangi mavzu! Diqqat bilan eshit va daftarga yoz. " + root.Gram[L.n].rule, true); drill(ctx, root.Gram[L.n].ex, true); } }
   } else if (b.k === 'voc') {
     var pool = due(), study = pool.length < 4; if (study) { d.words.forEach(function (i) { if (!S.words[i]) S.words[i] = { b: 0, due: C.day(), ok: 0, bad: 0 }; }); pool = d.words; }
     if (study) wordCards(pane(), pool, "Avval so'zlarni o'rgan, keyin so'rayman", function () { quiz(pane(), pool, 16, function (p) { done(p); }); }); else quiz(pane(), pool, 18, function (p) { done(p); });
-  } else if (b.k === 'a') { doTest(pane(), d.a, d.t, function (ok, n) { done(Math.round(ok / n * 100)); }); }
-  else if (b.k === 'b') { if (d.b[0] === 'W') doWrite(pane(), d.b, null, function (v) { done(Math.min(100, Math.round(v.score / 60 * 100))); }); else doSpeak(pane(), d.b, d.t, function (v) { done(Math.min(100, Math.round(v.score / 60 * 100))); }); }
+  } else if (b.k === 'a') { doTest(pane(), d.a, d.t, function (ok, n) { done(Math.round(ok / n * 100)); }, { t: L.pre && L.pre.a }); }
+  else if (b.k === 'b') { if (d.b[0] === 'W') doWrite(pane(), d.b, null, function (v) { done(Math.min(100, Math.round(v.score / 60 * 100))); }); else doSpeak(pane(), d.b, d.t, function (v) { done(Math.min(100, Math.round(v.score / 60 * 100))); }, { t: L.pre && L.pre.b }); }
   else endBlock(pane(), L, d);
 }
+function teach(ctx, t, quiet) { ctx.hist.push({ role: 'ai', text: t }); C.save(); ctx.draw(); if (!quiet) V.say(t, mood(t)); }
+// ---- ilova ichidagi mashqlar: javob shu zahoti tekshiriladi
+function offEx() { var n = S.les ? S.les.n : cur(), a = []; for (var i = Math.max(0, n - 4); i <= n; i++) a = a.concat(root.Gram[i].ex); return T.shuffle(a).slice(0, 10); }
+function drill(ctx, ex, first) { ctx.dr = { ex: ex, i: 0, ok: 0 }; askEx(ctx, first ? null : "Internet bo'lmasa ham dars to'xtamaydi! "); }
+function askEx(ctx, pre) { var r = ctx.dr, x = r.ex[r.i], rule = pre === null ? ctx.hist[ctx.hist.length - 1].text + ' ' : '', t;
+  if (x) t = (pre || '') + (r.i + 1) + "-mashq. Bo'sh joyga mosini yoz: [en]" + x.q.replace(/ (Ikki|Uch) so'zni yoz\./, '[/en] $1 so\'zni yoz.[en]') + '[/en]';
+  else { t = (pre || '') + 'Mashq tugadi: ' + r.ex.length + ' tadan ' + r.ok + " tasi to'g'ri. " + (r.ok / r.ex.length >= 0.8 ? 'Durust. ' : 'Uyat! Qoidani qayta o\'qi. ') + "Endi shu mavzuda o'zing uchta inglizcha gap yoz, tekshiraman!"; if (S.les && LV && BL[S.les.blk].k === 'gr') { S.les.marks.gr = Math.round(r.ok / r.ex.length * 100); } ctx.dr = null; }
+  t = t.replace(/\[en\]\s*\[\/en\]/g, ''); ctx.hist.push({ role: 'ai', text: t }); C.save(); ctx.draw(); V.say(rule + t, mood(t)); }
+function answerEx(ctx, t) { var r = ctx.dr, x = r.ex[r.i], n = T.norm(t), full = x.a.some(function (a) { return n === T.norm(a) || n === T.norm(x.q.replace(/\([^)]*\)| (Ikki|Uch) so'zni yoz\./g, '').replace('___', a)); });
+  ctx.hist.push({ role: 'me', text: t }); r.i++; if (full) { r.ok++; askEx(ctx, pick(["To'g'ri. ", "Ha, shunday. ", "Nihoyat! "])); } else { addErrs([{ wrong: t, right: x.a[0], why: x.q }]); askEx(ctx, pick(["Noto'g'ri! ", "Xato! ", "Yo'q! Qoidani eshitmadingmi? "]) + "To'g'ri javob: [en]" + x.a[0] + ".[/en] "); } }
+// ---- keyingi bosqich topshiriqlari dars boshidayoq fonda tayyorlanadi
+async function warm(L, d) { L.pre = L.pre || {}; await new Promise(function (f) { setTimeout(f, 25000); });
+  for (var i = 0; i < 3; i++) { if (S.les !== L) return; try { if (i === 0 && !L.pre.a) L.pre.a = await T.make(d.a, d.t); if (i === 1 && !L.pre.b && d.b[0] === 'S') L.pre.b = await T.makeS(d.b, d.t); if (i === 2 && !L.pre.hw) L.pre.hw = await T.makeHw(d); C.save(); } catch (e) { if (e && e.kind === 'limit') return; } } }
 function endBlock(box, L, d) {
   d.words.forEach(function (i) { if (!S.words[i]) S.words[i] = { b: 0, due: C.addDays(C.day(), 1), ok: 0, bad: 0 }; });
   wordCards(box, d.words, "Ertaga shu 16 ta so'zni so'rayman", async function () {
-    if (!L.hwSet) { load(box, 'Uy vazifasi tayyorlanyapti'); try { var h = await T.makeHw(d); S.hw.unshift(h); S.hw = S.hw.slice(0, 40); L.hwSet = true; C.saveNow(); status(); } catch (e) { oops(e); return; } }
+    if (!L.hwSet) { load(box, 'Uy vazifasi tayyorlanyapti'); try { var h = (L.pre && L.pre.hw) || await T.makeHw(d); S.hw.unshift(h); S.hw = S.hw.slice(0, 40); L.hwSet = true; C.saveNow(); status(); } catch (e) { oops(e); return; } }
     if (!box.isConnected) return; var h0 = S.hw[0];
     box.innerHTML = '<h1>Uyga vazifa</h1><p class="hand">Ertangi darsgacha. Bahona o\'tmaydi!</p><div class="card">' + h0.items.map(function (i) { return '<div class="li"><div><b>' + esc(i.t) + '</b><span class="mut">' + esc(i.d) + '</span></div></div>'; }).join('') + '</div><p class="mut">Batafsil matnlar Vazifa bo\'limida. Dars vaqti tugaguncha ustoz bilan shu mavzuda ishla.</p><button class="btn" data-t>Ustoz bilan mashqni davom ettirish</button>';
     V.say("Uyga vazifa: to'rtta topshiriq. Hammasini qo'lda yozasan, suratga olasan, menga topshirasan. Bahona o'tmaydi!", 'qattiq'); top_(box); tick();
@@ -322,7 +345,7 @@ function recorder(box, max, cb) {
 // ================================================================ IMTIHON: test
 function optRows(q, i, ans, rev, o, let_) { return o.map(function (x, k) { var c = rev ? (k === q.a ? 'ok' : String(ans[i]) === String(k) ? 'no' : '') : String(ans[i]) === String(k) ? 'on' : ''; return '<button class="' + (let_ ? 'chip ' : 'opt ') + c + '" data-q="' + i + '" data-k="' + k + '">' + (let_ ? x : '<b>' + 'ABCDEFGHIJ'[k] + '</b><span>' + esc(x) + '</span>') + '</button>'; }).join(''); }
 async function doTest(box, id, topic, cb, o) {
-  o = o || {}; var t = o.t; if (!t) { load(box, T.PARTS[id].name + ' tuzilyapti'); try { t = await T.make(id, topic); } catch (e) { if (!box.isConnected) return; box.innerHTML = '<h1>' + T.PARTS[id].name + '</h1><p>' + esc((e && e.msg) || 'Xato') + '</p><button class="btn" data-r>Qayta urinish</button>'; on(box, '[data-r]', function () { doTest(box, id, topic, cb, o); }); return; } if (!box.isConnected) return; }
+  o = o || {}; var t = o.t; if (!t) { load(box, T.PARTS[id].name + ' tuzilyapti'); try { t = await T.make(id, topic); } catch (e) { if (!box.isConnected) return; box.innerHTML = '<h1>' + T.PARTS[id].name + '</h1><p>' + esc((e && e.msg) || 'Xato') + '</p><button class="btn" data-r>Qayta urinish</button><button class="btn line" data-mp>Internetsiz: xarita bo\'yicha Listening</button>'; on(box, '[data-r]', function () { doTest(box, id, topic, cb, o); }); on(box, '[data-mp]', function () { doTest(box, 'L4', null, cb, o); }); return; } if (!box.isConnected) return; }
   var P0 = T.PARTS[id], ans = t.ans || [], rev = false, play = 0, letters = P0.type === 'match';
   function lines() { if (P0.split) { var a = []; t.q.forEach(function (q, i) { a.push({ s: 'N', t: 'Number ' + (i + 1) + '.', gap: 500 }, { s: i % 2 ? 'B' : 'A', t: q.say, gap: 900 }, { s: i % 2 ? 'B' : 'A', t: q.say, gap: 3500 }); }); return a; } return t.script; }
   function start() { var st = $('.pl', box); play = 1; st.textContent = P0.split ? 'Tinglang' : '1-marta tinglang'; $('[data-play]', box).disabled = true;
@@ -433,11 +456,11 @@ function form() {
 function readForm() { S.name = $('#f-n').value.trim(); S.exam = $('#f-e').value || S.exam; S.times = [$('#f-t').value || '19:00'].concat($('#f-t2').value ? [$('#f-t2').value] : []); S.hwTime = $('#f-h').value || '21:30'; S.strict = +$('#f-s').value; S.voice = $('#f-v').value; C.saveNow(); remind(); }
 function keyPart() { return '<label for="f-k">AI kalit</label><input type="text" id="f-k" value="' + esc(S.key) + '" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Kalitni shu yerga qo\'y"><button class="btn line" data-gk>Bepul kalit olish</button><p class="mut" style="margin-top:8px">Kalit faqat shu telefonda saqlanadi. Ovozing va suratlaring tekshirish uchun Google AI xizmatiga yuboriladi; bepul kalitda Google ularni xizmatini yaxshilashga ishlatishi mumkin.</p>'; }
 function wireKey() { on(app, '[data-gk]', function () { if (N && N.openUrl) N.openUrl('https://aistudio.google.com/apikey'); else window.open('https://aistudio.google.com/apikey'); }); }
-async function testKey(b) { var k = $('#f-k').value.trim(), t = b.textContent; if (!k) { oops({ msg: "Kalitni kirit. Bo'sh qoldirib bo'lmaydi." }); return false; } S.key = k; AI.reset(); b.disabled = true; b.textContent = 'Tekshirilyapti'; try { await AI.ask({ sys: 'Reply with one word.', msgs: [{ role: 'user', text: 'Say OK' }], max: 1024 }); C.saveNow(); b.disabled = false; b.textContent = t; return true; } catch (e) { b.disabled = false; b.textContent = t; if (e.kind === 'limit') { C.saveNow(); return true; } oops({ msg: e.msg }); return false; } }
+async function testKey(b) { var k = $('#f-k').value.trim(), t = b.textContent; if (!k) { oops({ msg: "Kalitni kirit. Bo'sh qoldirib bo'lmaydi." }); return false; } S.key = k; AI.reset(); b.disabled = true; b.textContent = 'Tekshirilyapti'; var t0 = Date.now(); try { await AI.ask({ sys: 'Reply with one word.', msgs: [{ role: 'user', text: 'Say OK' }], max: 1024 }); S.ping = Math.round((Date.now() - t0) / 100) / 10; C.saveNow(); b.disabled = false; b.textContent = t; return true; } catch (e) { b.disabled = false; b.textContent = t; if (e.kind === 'limit') { C.saveNow(); return true; } oops({ msg: e.msg }); return false; } }
 function settings() {
   go('dars'); solo(); app.innerHTML = backBtn('Orqaga', function () { go('dars'); }) + '<h1>Sozlamalar</h1>' + form() + '<button class="btn" data-sv>Saqlash</button><h2>AI kalit</h2>' + keyPart() + '<button class="btn" data-ck>Kalitni tekshirib saqlash</button><h2>Eslatma va ovoz</h2><p class="vs mut"></p><button class="btn line" data-tn>Eslatmani sinash</button><button class="btn line" data-tv>Ovozni sinash</button><button class="btn line" data-bt>Batareya cheklovini o\'chirish</button><p class="mut" style="margin-top:8px">Eslatma kechiksa, telefon uni batareya uchun ushlab qolgan. Shu cheklovni o\'chir.</p><button class="btn line" data-en>Inglizcha ovozni o\'rnatish</button><h2>Daraja</h2><p>Hozirgi daraja: <b>' + (S.level || 'aniqlanmagan') + '</b></p><button class="btn line" data-pl>Kirish testini qayta topshirish</button>';
   $('#f-s').value = S.strict; $('#f-v').value = S.voice; wireBack(); wireKey(); vstate();
-  on(app, '[data-sv]', function () { readForm(); go('dars'); }); on(app, '[data-ck]', async function (b) { if (await testKey(b)) sheet('<h1>Kalit ishlayapti</h1><button class="btn" data-c>Yaxshi</button>', function (x) { on(x, '[data-c]', close); }); });
+  on(app, '[data-sv]', function () { readForm(); go('dars'); }); on(app, '[data-ck]', async function (b) { if (await testKey(b)) sheet('<h1>Kalit ishlayapti</h1><p>Javob ' + S.ping + ' soniyada keldi.</p><button class="btn" data-c>Yaxshi</button>', function (x) { on(x, '[data-c]', close); }); });
   on(app, '[data-tn]', function () { if (N && N.testReminder) N.testReminder(); }); on(app, '[data-tv]', function () { V.say("Men Orion ustozman. Bugungi mavzu: [en]Present Perfect[/en] Takrorla: [en]I have finished my homework.[/en] Tushundingmi?", 'qattiq'); }); on(app, '[data-bt]', function () { if (N && N.battery) N.battery(); }); on(app, '[data-en]', function () { if (N && N.installEn) N.installEn(); }); on(app, '[data-pl]', placement);
 }
 function vstate() { var p = $('.vs'); if (!p || !N || !N.uzState) return; var u = N.uzState(), e = N.enState(); p.textContent = "O'zbekcha ovoz: " + (u === 'ready' ? 'tayyor' : u === 'preparing' ? 'tayyorlanyapti' : 'ishlamadi') + '. Inglizcha ovoz: ' + (e === 'ready' ? 'tayyor' : e === 'preparing' ? 'tayyorlanyapti' : "telefonda yo'q, pastdagi tugma bilan o'rnat") + '.'; }
@@ -454,9 +477,9 @@ function placement() {
 
 // ================================================================ telefondan keladigan signallar
 
-root.Ustoz = { onSayEnd: function (t) { V.done(t); }, onHttp: function (i, c, t) { C.Net.done(i, c, t); }, onRecStart: function () { }, onLevel: function (l) { if (C.Rec.lvl) C.Rec.lvl(l); },
+root.Ustoz = { onSayEnd: function (t) { V.done(t); }, onData: function (i, d) { C.Net.data(i, d); }, onHttp: function (i, c, t) { C.Net.done(i, c, t); }, onRecStart: function () { }, onLevel: function (l) { if (C.Rec.lvl) C.Rec.lvl(l); },
   onRec: function (n, s, ok) { var f = C.Rec.cb; C.Rec.cb = null; C.Rec.lvl = null; if (f) f(n, s, ok); }, onPhoto: function (n, u) { var f = C.Cam.cb; C.Cam.cb = null; if (f) f(n, u); }, onVoice: vstate,
-  onPause: function () { bg = true; V.stop(); C.saveNow(); pausedAt = C.Cam.cb ? 0 : Date.now(); }, onResume: function () { bg = false; if (LV && pausedAt && Date.now() - pausedAt > 8000) { S.les.away++; C.save(); $('.pz').textContent = pick(LN.away); setTimeout(function () { if (LV && !$('.vm')) scold('away'); }, 700); } pausedAt = 0; touch(); if (S.setup && !LV && tab === 'dars' && tabs.style.display === '' && $('.hero')) home(); },
+  onPause: function () { bg = true; V.stop(); C.saveNow(); pausedAt = C.Cam.cb ? 0 : Date.now(); }, onResume: function () { bg = false; if (LV && pausedAt && Date.now() - pausedAt > 8000) { S.les.away++; C.save(); $('.pz').textContent = pick(LN.away); setTimeout(function () { var p = $('.pz'); if (p && !paused) p.textContent = ''; }, 8000); setTimeout(function () { if (LV && !$('.vm')) scold('away'); }, 700); } pausedAt = 0; touch(); if (S.setup && !LV && tab === 'dars' && tabs.style.display === '' && $('.hero')) home(); },
   onBack: function () { if (over.quit && $('.vm')) { over.quit(); return true; } if (over.innerHTML) { close(); return true; } if (backF) { backF(); return true; } if (S.setup && S.level && tab !== 'dars') { go('dars'); return true; } return false; } };
 root.App = { go: go, lesson: lesson, finish: finish, S: function () { return S; } };
 if (!S.setup) setup(); else if (!S.level) placement(); else { go('dars'); remind(); }
