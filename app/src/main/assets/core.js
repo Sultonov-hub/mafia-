@@ -4,13 +4,13 @@
 var N = root.Native = root.Android || null;
 
 // ================================================================ xotira
-var DEF = { key: '', name: '', strict: 3, goal: 'C1', jay: true, wk: {}, bank: {}, seen: {}, v: 2, voice: 'm1', exam: '2027-01-15', times: ['19:00'], start: '', level: '', place: null,
+var DEF = { key: '', name: '', strict: 3, goal: 'C1', jay: true, wk: {}, bank: {}, seen: {}, v: 3, dn: {}, ci: 0, live: null, voice: 'm1', exam: '2027-01-15', times: ['19:00'], start: '', level: '', place: null,
   lessons: [], les: null, hw: [], words: {}, errs: [], sc: { L: [], R: [], W: [], S: [] }, streak: 0, lastDay: '', chat: [], setup: false, minutes: 0 };
 var S = root.S = null;
 function load() {
   var t = ''; try { t = (N && N.dataLoad ? N.dataLoad('ustoz.json') : '') || localStorage.getItem('ustoz') || ''; } catch (e) {}
   var o = {}; try { o = JSON.parse(t || '{}'); } catch (e) {}
-  if (o.setup && o.v !== 2) { o.v = 2; o.strict = 3; o.goal = 'C1'; o.jay = true; }
+  if (o.setup && !(o.v >= 3)) { o.v = 3; o.strict = 3; o.goal = o.goal || 'C1'; o.jay = true; o.level = ''; o.les = null; o.seen = {}; }
   S = root.S = Object.assign(JSON.parse(JSON.stringify(DEF)), o); return S;
 }
 var saveT = 0;
@@ -124,23 +124,31 @@ function segments(t) {
   while ((m = re.exec(t))) { add('uz', t.slice(i, m.index)); add('en', m[1]); i = m.index + m[0].length; }
   add('uz', t.slice(i)); return out;
 }
-var MAN = { qattiq: ['emotional', 'irritated'], jahl: ['emotional', 'angry'], tushuntir: ['assistant', 'calm'], maqta: ['assistant', 'warm'], shubha: ['emotional', 'sceptical'] };
+var MAN = { qattiq: ['emotional', 'irritated'], jahl: ['emotional', 'angry'], tushuntir: ['assistant', 'calm'], maqta: ['assistant', 'warm'], shubha: ['emotional', 'sceptical'], hazil: ['emotional', 'joking'] };
+// oldindan yozilgan ovozlar: matn bo'yicha topiladi
+function pron(t) {          // o'zbek ovozi inglizcha atamalarni qanday aytishi
+  var D = { CEFR: 'si i ef ar', Reading: 'riding', Listening: 'lisning', Speaking: 'spiking', Writing: 'rayting', Multilevel: 'multilevel', Task: 'task', Part: 'part' }, L = { A: 'ey', B: 'bi', C: 'si' };
+  return t.replace(/my\.gov\.uz/g, 'may gov uz').replace(/\b([ABC])([12])\b/g, function (_, a, b) { return L[a] + ' ' + (b === '1' ? 'bir' : 'ikki'); }).replace(/(\d)\.(\d)/g, '$1 nuqta $2').replace(/\b(CEFR|Reading|Listening|Speaking|Writing|Multilevel|Task|Part)\b/g, function (w) { return D[w]; }).replace(/_{2,}/g, ' ');
+}
+function hash(s) { var a = 0xdeadbeef, b = 0x41c6ce57; for (var i = 0; i < s.length; i++) { var c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); return (a >>> 0).toString(36); }
+function rec(t) { var h = hash(t); return root.Aud && root.Aud[h] ? h : null; }
 
 // ================================================================ ovoz navbati: o'zbekcha Gapiring, inglizcha telefon ovozi
 var Voice = { q: [], tok: 0, on: false, cb: null, en: 1, mute: false,
+  parts: function (a, mood, gap, cb) { this.stop(); var me = this, it = []; a.forEach(function (t) { var m = me.items(t, mood); if (gap && m.length) m[m.length - 1].gap = gap; it = it.concat(m); }); this.run(it, cb); },
   say: function (text, mood, cb) {
     this.stop(); this.run(this.items(text, mood), cb);
   },
-  items: function (text, mood) { var items = [];
+  items: function (text, mood) { var items = [], one = text.match(/^\[en\]([^\[]*)\[\/en\]$/), h = rec(one ? one[1] : text); if (h) return [{ l: 'as', f: h }];
     segments(text).forEach(function (s) {
       if (s.l === 'en') items.push({ l: 'en', t: s.t.replace(/[*_]/g, '').replace(/_{2,}/g, ' blank ') });
-      else root.Speech.chunks(root.Speech.prepare(s.t.replace(/\bCEFR\b/g, 'si i ef ar').replace(/_{2,}/g, ' '), '')).forEach(function (c) { items.push({ l: 'uz', t: c, m: MAN[mood] || MAN.tushuntir }); });
+      else root.Speech.chunks(root.Speech.prepare(pron(s.t), '')).forEach(function (c) { items.push({ l: 'uz', t: c, m: MAN[mood] || MAN.tushuntir }); });
     });
     return items;
   },
-  en1: function (text, cb, rate) { this.stop(); this.run([{ l: 'en', t: text, r: rate }], cb); },
+  en1: function (text, cb, rate) { this.stop(); var h = rec(text); this.run([h ? { l: 'as', f: h, r: rate } : { l: 'en', t: text, r: rate }], cb); },
   script: function (lines, cb, onLine) {      // listening: [{s:'A', t:'...'}]
-    this.stop(); var who = {}, n = 0;
+    this.stop(); if (typeof lines === 'string') return this.run([{ l: 'as', f: lines }], cb); var who = {}, n = 0;
     this.run(lines.map(function (x) { if (!(x.s in who)) who[x.s] = n++; return { l: 'en', t: x.t, v: who[x.s], gap: x.gap == null ? 350 : x.gap }; }), cb, onLine);
   },
   run: function (items, cb, onLine) { this.q = items; this.cb = cb || null; this.onLine = onLine; this.on = items.length > 0 && !this.mute; if (!this.on) { this.q = []; this.end(); return; } this.state(true); this.next(); },
@@ -154,7 +162,9 @@ var Voice = { q: [], tok: 0, on: false, cb: null, en: 1, mute: false,
   next: function () {
     var me = this, t = ++this.tok, it = this.q.shift(); if (!it) { if (this.live) { this.idle = true; this.state(false); return; } this.end(); return; }
     if (this.onLine) this.onLine(it);
-    if (it.l === 'uz') { if (N && N.sayUz && N.uzState() === 'ready') N.sayUz(t, it.t, S.voice, it.m[0], it.m[1]); else if (N && N.sayUz) setTimeout(function () { me.done(t); }, 10); else setTimeout(function () { me.done(t); }, 30); }
+    if (it.l === 'as') { if (N && N.playAsset) N.playAsset(t, it.f, it.r || 1); else setTimeout(function () { me.done(t); }, 30); }
+    else if (it.l === 'uz' && N && N.sayUz && N.uzState() !== 'ready') { if (S.live === false || (S.live == null && N.weak && N.weak()) || N.uzState() === 'error') setTimeout(function () { me.done(t); }, 10); else { N.prepUz(); var w = 0; (function again() { if (t !== me.tok || !me.on) return; if (N.uzState() === 'ready') N.sayUz(t, it.t, S.voice, it.m[0], it.m[1]); else if (++w > 60 || N.uzState() === 'error') me.done(t); else setTimeout(again, 300); })(); } }
+    else if (it.l === 'uz') { if (N && N.sayUz && N.uzState() === 'ready') N.sayUz(t, it.t, S.voice, it.m[0], it.m[1]); else if (N && N.sayUz) setTimeout(function () { me.done(t); }, 10); else setTimeout(function () { me.done(t); }, 30); }
     else if (N && N.sayEn) N.sayEn(t, it.t, it.r || this.en, it.v == null ? 0 : it.v); else setTimeout(function () { me.done(t); }, 30);
     this.gap = it.gap || 0;
   },
@@ -171,5 +181,5 @@ var Rec = { cb: null, lvl: null,
   cancel: function () { this.cb = null; if (N && N.recCancel) N.recCancel(); } };
 var Cam = { cb: null, take: function (camera, cb) { this.cb = cb; if (N && N.photo) N.photo(!!camera); else { this.cb = null; cb('photo_test.jpg', 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='); } } };
 
-root.Core = { load: load, save: save, saveNow: saveNow, day: day, dayDiff: dayDiff, addDays: addDays, pad: pad, Net: Net, AI: AI, Voice: Voice, Rec: Rec, Cam: Cam, esc: esc, rich: rich, segments: segments };
+root.Core = { hash: hash, load: load, save: save, saveNow: saveNow, day: day, dayDiff: dayDiff, addDays: addDays, pad: pad, Net: Net, AI: AI, Voice: Voice, Rec: Rec, Cam: Cam, esc: esc, rich: rich, segments: segments };
 })(window);

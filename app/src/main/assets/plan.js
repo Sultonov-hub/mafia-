@@ -477,6 +477,12 @@ DAYS.forEach(function (d, i) { d.a = A[i % A.length]; d.b = B[i % B.length]; d.m
 
 // ---- kirish testi: 28 savol, A2 dan C1 gacha. Birinchi variant to'g'ri, ekranda aralashtiriladi
 var PLACE = `
+A1|I ___ a student.|am|is|are|be
+A1|She ___ two brothers.|has|have|is|haves
+A1|___ is your name?|What|Who|Where|How
+A1|There ___ three books on the table.|are|is|am|be
+A1|He ___ like fish.|doesn't|don't|isn't|not
+A1|The lesson is ___ nine o'clock.|at|on|in|to
 A2|She ___ to work by bus every day.|goes|go|going|gone
 A2|There aren't ___ apples in the fridge.|any|some|much|a
 A2|We ___ a film when you called.|were watching|watched|are watching|watch

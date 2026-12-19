@@ -68,12 +68,12 @@ public class MainActivity extends Activity {
     private WebView web;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private volatile Gapiring gapi;
-    private volatile String uz = "preparing", en = "preparing";
+    private volatile String uz = "idle", en = "preparing";
     private volatile int sayTok = 0;
     private TextToSpeech tts;
     private final ArrayList<Voice> voices = new ArrayList<Voice>();
     private volatile Ear ear;
-    private MediaPlayer player;
+    private MediaPlayer player, rec;
     private boolean askAuto; private int askMax;
 
     private void js(final String code) {
@@ -85,9 +85,9 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         Window w = getWindow();
-        w.setStatusBarColor(Color.rgb(251, 252, 255)); w.setNavigationBarColor(Build.VERSION.SDK_INT >= 27 ? Color.WHITE : Color.BLACK);
+        w.setStatusBarColor(Color.rgb(27, 74, 61)); w.setNavigationBarColor(Build.VERSION.SDK_INT >= 27 ? Color.WHITE : Color.BLACK);
         web = new WebView(this);
-        int f = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR; if (Build.VERSION.SDK_INT >= 26) f |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        int f = 0; if (Build.VERSION.SDK_INT >= 26) f |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
         web.setSystemUiVisibility(f);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setTextZoom(100);
@@ -102,8 +102,6 @@ public class MainActivity extends Activity {
         new Thread(new Runnable() { @Override public void run() {
             File[] old = media().listFiles();
             if (old != null) for (File x : old) if (System.currentTimeMillis() - x.lastModified() > 2L * 86400000L) x.delete();
-            try { gapi = Gapiring.Companion.create(getApplicationContext(), 2); uz = "ready"; } catch (Throwable t) { uz = "error"; }
-            js("onVoice()");
         } }).start();
         startTts();
     }
@@ -147,7 +145,7 @@ public class MainActivity extends Activity {
     }
     private void silence() {
         sayTok = -1; Gapiring g = gapi; if (g != null) try { g.stop(); } catch (Throwable ignored) { }
-        ui.post(new Runnable() { @Override public void run() { if (tts != null) tts.stop(); if (player != null) { try { player.release(); } catch (Exception ignored) { } player = null; } } });
+        ui.post(new Runnable() { @Override public void run() { if (tts != null) tts.stop(); if (rec != null) { try { rec.release(); } catch (Exception ignored) { } rec = null; } if (player != null) { try { player.release(); } catch (Exception ignored) { } player = null; } } });
     }
 
     // ---------------------------------------------------------------- mikrofon -> WAV
@@ -299,7 +297,32 @@ public class MainActivity extends Activity {
             } }).start();
         }
 
-        // ---- ovoz
+        // ---- ovoz: darslar ovozi assets/aud ichida tayyor, kuchsiz telefonda ham darhol chiqadi
+        @JavascriptInterface public void playAsset(final int tok, final String name, final float rate) {
+            sayTok = tok; if (!name.matches("[A-Za-z0-9_]+")) { js("onSayEnd(" + tok + ")"); return; }
+            ui.post(new Runnable() { @Override public void run() {
+                if (sayTok != tok) return;
+                try (android.content.res.AssetFileDescriptor d = getAssets().openFd("aud/" + name + ".m4a")) {
+                    if (rec != null) rec.release(); final MediaPlayer m = rec = new MediaPlayer();
+                    m.setDataSource(d.getFileDescriptor(), d.getStartOffset(), d.getLength());
+                    m.setOnCompletionListener(new MediaPlayer.OnCompletionListener() { @Override public void onCompletion(MediaPlayer x) { if (sayTok == tok) js("onSayEnd(" + tok + ")"); } });
+                    m.setOnErrorListener(new MediaPlayer.OnErrorListener() { @Override public boolean onError(MediaPlayer x, int a, int b) { if (sayTok == tok) js("onSayEnd(" + tok + ")"); return true; } });
+                    m.prepare(); if (rate != 1f) try { m.setPlaybackParams(m.getPlaybackParams().setSpeed(rate)); } catch (Exception ignored) { } m.start();
+                } catch (Exception e) { js("onSayEnd(" + tok + ")"); }
+            } });
+        }
+        /** Jonli o'zbek ovozi og'ir model: faqat AI suhbatida, birinchi kerak bo'lganda yuklanadi */
+        @JavascriptInterface public synchronized void prepUz() {
+            if (!"idle".equals(uz)) return; uz = "preparing";
+            new Thread(new Runnable() { @Override public void run() {
+                try { gapi = Gapiring.Companion.create(getApplicationContext(), Math.max(1, Math.min(4, Runtime.getRuntime().availableProcessors() / 2))); uz = "ready"; } catch (Throwable t) { uz = "error"; }
+                js("onVoice()");
+            } }).start();
+        }
+        @JavascriptInterface public boolean weak() {
+            android.app.ActivityManager a = (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE); android.app.ActivityManager.MemoryInfo i = new android.app.ActivityManager.MemoryInfo(); a.getMemoryInfo(i);
+            return a.isLowRamDevice() || i.totalMem < 2500L * 1024 * 1024 || Runtime.getRuntime().availableProcessors() < 6;
+        }
         @JavascriptInterface public String uzState() { return uz; }
         @JavascriptInterface public String enState() { return en; }
         @JavascriptInterface public void sayUz(final int tok, final String text, final String voice, final String role, final String manner) {

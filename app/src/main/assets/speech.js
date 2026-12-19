@@ -123,7 +123,7 @@
     [/(\d)\s?kg\b/g, '$1 kilogramm'], [/(\d)\s?mg\b/g, '$1 milligramm'], [/(\d)\s?g\b/g, '$1 gramm'], [/(\d)\s?t\b/g, '$1 tonna'],
     [/(\d)\s?ml\b/g, '$1 millilitr'], [/(\d)\s?l\b/g, '$1 litr'], [/(\d)\s?°\s?C\b/g, '$1 daraja Selsiy'], [/(\d)\s?°/g, '$1 daraja'],
     [/(\d)\s?kVt\b|(\d)\s?kW\b/g, '$1$2 kilovatt'], [/(\d)\s?Vt\b|(\d)\s?W\b/g, '$1$2 vatt'], [/(\d)\s?GB\b/g, '$1 gigabayt'],
-    [/(\d)\s?MB\b/g, '$1 megabayt'], [/(\d)\s?soat\b/g, '$1 soat'], [/(\d)\s?daq\.?/g, '$1 daqiqa'], [/(\d)\s?sek\.?/g, '$1 soniya'],
+    [/(\d)\s?MB\b/g, '$1 megabayt'], [/(\d)\s?soat\b/g, '$1 soat'], [/(\d)\s?daq\b\.?/g, '$1 daqiqa'], [/(\d)\s?sek\b\.?/g, '$1 soniya'],
     [/(\d)\s?so['ʻ‘’]m\b/gi, "$1 so'm"], [/(\d)\s?UZS\b/g, "$1 so'm"], [/(\d)\s?USD\b/g, '$1 dollar'], [/(\d)\s?RUB\b/g, '$1 rubl']
   ];
   var ACRO = {
