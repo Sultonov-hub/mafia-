@@ -88,7 +88,7 @@ function settings() {
     { cap: function (v) { S.cap = v; C.save(); settings(); }, slow: function (v) { S.slow = v === '1'; C.save(); settings(); }, level: function (v) { S.level = lv = v; C.save(); settings(); }, key: keySheet, ok: function () { hide(); home(); } });
 }
 function keySheet() {
-  sheet('<h2>Google Gemini'ni ulash</h2><p>1. Pastdagi sahifani ochib, Google hisobingiz bilan kiring. 2. Create API key tugmasini bosing. 3. Kalitni nusxalab, shu yerga qo\'ying. Suhbat paytida ovozingiz Google xizmatiga yuboriladi.</p><input id="key" placeholder="Kalit" autocomplete="off" value="' + e(S.key) + '"><button class="btn w" data-s="ok" id="kb">Saqlash va tekshirish</button><p id="km" role="status"></p><button class="btn w ln" data-s="site">Kalit olish sahifasi</button>',
+  sheet('<h2>Google Gemini\'ni ulash</h2><p>1. Pastdagi sahifani ochib, Google hisobingiz bilan kiring. 2. Create API key tugmasini bosing. 3. Kalitni nusxalab, shu yerga qo\'ying. Suhbat paytida ovozingiz Google xizmatiga yuboriladi.</p><input id="key" placeholder="Kalit" autocomplete="off" value="' + e(S.key) + '"><button class="btn w" data-s="ok" id="kb">Saqlash va tekshirish</button><p id="km" role="status"></p><button class="btn w ln" data-s="site">Kalit olish sahifasi</button>',
     { ok: async function () {
       var b = $('kb'), m = $('km'); if (b.dataset.done) { hide(); home(); return; } if (b.disabled) return;
       S.key = $('key').value.replace(/[^\x21-\x7e]|["']/g, ''); C.AI.reset(); C.save(); if (!S.key) { hide(); home(); return; }
