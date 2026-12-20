@@ -157,6 +157,20 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Suhbatdagi jonli gaplar uchun: Google ovoz dvigateli bo'lsa, o'shani, undagi eng sifatli inglizcha ovozni tanlaydi */
+    private String googleTts() { try { getPackageManager().getPackageInfo("com.google.android.tts", 0); return "com.google.android.tts"; } catch (Exception e) { return null; } }
+    private void bestVoice() {
+        try {
+            android.speech.tts.Voice best = null; int top = -1;
+            for (android.speech.tts.Voice v : tts.getVoices()) {
+                if (!"en".equals(v.getLocale().getLanguage()) || v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)) continue;
+                String c = v.getLocale().getCountry(); int sc = v.getQuality() + ("US".equals(c) ? 60 : "GB".equals(c) ? 30 : 0) + (v.isNetworkConnectionRequired() ? 0 : 20);
+                if (sc > top) { top = sc; best = v; }
+            }
+            if (best != null) tts.setVoice(best);
+        } catch (Exception ignored) { }
+    }
+
     private static byte[] readAll(InputStream in) throws Exception {
         ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] b = new byte[65536]; int n; while ((n = in.read(b)) > 0) o.write(b, 0, n); return o.toByteArray();
     }
@@ -273,12 +287,12 @@ public class MainActivity extends Activity {
                 if ("preparing".equals(en)) { ui.postDelayed(this, 200); return; }
                 if (tts == null || "none".equals(en)) { if (tts != null) tts.shutdown(); final Runnable again = this; en = "preparing";
                     tts = new TextToSpeech(MainActivity.this, new TextToSpeech.OnInitListener() { @Override public void onInit(final int st) { ui.post(new Runnable() { @Override public void run() {
-                        int r = -2; if (st == TextToSpeech.SUCCESS && tts != null) { r = tts.setLanguage(Locale.UK); if (r < 0) r = tts.setLanguage(Locale.US); }
+                        int r = -2; if (st == TextToSpeech.SUCCESS && tts != null) { r = tts.setLanguage(Locale.US); if (r < 0) r = tts.setLanguage(Locale.UK); if (r >= 0) bestVoice(); }
                         if (r < 0) { en = "none"; js("UI.noTts();Flow.onSayEnd(" + tok + ")"); return; }
                         tts.setOnUtteranceProgressListener(new UtteranceProgressListener() { @Override public void onStart(String i) { } @Override public void onDone(String i) { js("Flow.onSayEnd(" + i + ")"); } @Override public void onError(String i) { js("Flow.onSayEnd(" + i + ")"); } });
-                        en = "ready"; again.run(); } }); } });
+                        en = "ready"; again.run(); } }); } }, googleTts());
                     return; }
-                tts.setSpeechRate(rate * 0.93f); if (tts.speak(text, TextToSpeech.QUEUE_FLUSH, new Bundle(), String.valueOf(tok)) != TextToSpeech.SUCCESS) js("Flow.onSayEnd(" + tok + ")");
+                tts.setSpeechRate(rate * 0.95f); if (tts.speak(text, TextToSpeech.QUEUE_FLUSH, new Bundle(), String.valueOf(tok)) != TextToSpeech.SUCCESS) js("Flow.onSayEnd(" + tok + ")");
             } });
         }
         @JavascriptInterface public void installTts() { ui.post(new Runnable() { @Override public void run() { try { startActivity(new Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)); } catch (Exception e) { try { startActivity(new Intent("com.android.settings.TTS_SETTINGS")); } catch (Exception ignored) { } } } }); }

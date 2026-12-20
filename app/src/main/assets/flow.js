@@ -13,7 +13,7 @@ function rawSay(it) {
   return new Promise(function (ok) {
     var t = ++tok, h = hash(it.t); wait = { t: t, ok: ok };
     if (!N) { setTimeout(function () { onSayEnd(t); }, root.FAST || 600); return; }
-    if (root.Aud && root.Aud[h]) N.play(t, h, it.r || 1); else if (it.en) N.sayEn(t, it.t, it.r || 1); else setTimeout(function () { onSayEnd(t); }, 30);
+    if (root.Aud && root.Aud[h]) { var sl = it.r < 1 && root.Aud[h + 's']; N.play(t, sl ? h + 's' : h, it.r < 0.7 ? 0.9 : 1); } else if (it.en) N.sayEn(t, it.t, it.r || 1); else setTimeout(function () { onSayEnd(t); }, 30);
   });
 }
 function onSayEnd(t) { if (wait && wait.t === t) { var w = wait; wait = null; w.ok('end'); } }

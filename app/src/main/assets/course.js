@@ -62,7 +62,7 @@ A1: ["Noldan: salomlashish, o'zim, kundalik gaplar", [
 [["What are you doing now?", "Hozir nima qilyapsiz?", "I'm sitting at home and learning English."], ["What is your family doing now?", "Oilangiz hozir nima qilyapti?", "My mother is cooking and my brother is sleeping."]]],
 ["Qila olaman", "Bugun qo'limdan keladi deyishni o'rganamiz. {can} so'zidan keyin fe'l hech qanday qo'shimchasiz keladi.", [
 ["I can speak English a little.", "Men inglizcha ozgina gapira olaman.", "{can} bu yerda qisqa, kin kabi aytiladi. Kuch asosiy fe'lga tushadi."],
-["I can't swim.", "Men suza olmayman.", "{can't} cho'ziq a bilan. Adashtirmaslik uchun inkorni kuchli ayting."],
+["I can't swim.", "Men suza olmayman.", "{can't} kuchli va aniq aytiladi, {can} esa qisqa. Adashtirmaslik uchun inkorga urg'u bering."],
 ["Can you help me, please?", "Menga yordam bera olasizmi?", "Savolda {can} birinchi o'ringa chiqadi."],
 ["Can you repeat that, please?", "Iltimos, takrorlay olasizmi?", "Tushunmay qolsangiz, sizni qutqaradigan gap shu. Yodlab oling."],
 ["I can drive, but I don't have a car.", "Mashina hayday olaman, lekin mashinam yo'q.", "{but} lekin degani. Undan oldin kichik to'xtash qiling."]],

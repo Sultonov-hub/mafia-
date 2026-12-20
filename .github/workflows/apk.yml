@@ -23,7 +23,7 @@ jobs:
           rm -rf m.zip vosk-model-small-en-us-0.15
           du -sh app/src/main/assets/model-en
       - name: Build APK (unsigned)
-        run: gradle :app:assembleRelease --no-daemon
+        run: for i in 1 2 3; do gradle :app:assembleRelease --no-daemon && exit 0; sleep 40; done; exit 1
       - name: Align
         run: |
           BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
