@@ -149,8 +149,8 @@ async function talk(s, i) {
     var h = null;
     if (k) { h = await s.hear('', { max: 40, quiet: 2000, nothing: 12000, aac: true }); if (h.skip) break; if (!h.file || !(h.speech > 0.3)) { await s.say(pick('none')); if (++fails > 2) break; k--; continue; } root.UI.state('think'); }
     try {
-      r = await C.AI.json({ sys: sys, temp: 0.7, max: 700, limit: 30000, first: 12000, msgs: log.concat([{ role: 'user', text: k ? 'Here is my answer.' : 'Start the conversation: greet me and ask the first question. heard, better and uz are empty, code is "none".', files: h ? [{ name: h.file, mime: 'audio/aac' }] : [] }]) }, function (v) { return v && typeof v.reply === 'string' && v.reply ? null : '"reply" is missing'; });
-    } catch (e) { if (s.dead) throw 'dead'; if (e && e.kind === 'key') throw e; root.UI.note(e && e.msg || ''); await s.say(pick('tkerr')); if (++fails > 2) break; k--; if (k < 0) k = -1; continue; }
+      r = await C.AI.json({ sys: sys, max: 4096, limit: 60000, first: 30000, msgs: log.concat([{ role: 'user', text: k ? 'Here is my answer.' : 'Start the conversation: greet me and ask the first question. heard, better and uz are empty, code is "none".', files: h ? [{ name: h.file, mime: 'audio/aac' }] : [] }]) }, function (v) { return v && typeof v.reply === 'string' && v.reply ? null : '"reply" is missing'; });
+    } catch (e) { if (s.dead) throw 'dead'; if (e && e.kind === 'key') throw e; root.UI.note(e && e.msg || ''); await s.say(pick(e && e.kind === 'net' ? 'tkerr' : 'tkbad')); if (++fails > 1) throw e; k--; continue; }
     if (s.dead) throw 'dead'; fails = 0; await s.gate();
     if (h) log.push({ role: 'user', text: String(r.heard || '') }); else log.push({ role: 'user', text: 'Start.' }); log.push({ role: 'ai', text: JSON.stringify({ reply: r.reply }) }); log = log.slice(-12);
     root.UI.talk(r); if (h && r.code !== 'none' && L.ERR[r.code] && r.better) await s.say(L.ERR[r.code], pick('tkbetter'), en(r.better, 0.9));

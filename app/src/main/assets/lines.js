@@ -50,6 +50,7 @@ exmodel: ["Namuna javoblardan parchalarni eshiting."],
 tk: ["Erkin suhbat. Inglizcha gapiring, xato qilishdan qo'rqmang. Xatongizni o'zbekcha tushuntirib boraman."],
 tkbetter: ["To'g'rirog'i bunday:"], tkwait: ["Bir soniya, o'ylab olay."],
 tkerr: ["Internet bilan bog'lana olmadim. Birozdan keyin yana urinib ko'ramiz."],
+tkbad: ["Gemini javob bermadi. Sababi ekranda yozilgan."],
 tkend: ["Suhbat uchun rahmat. Ertaga yana gaplashamiz."]
 };
 P.hi = ["Assalomu alaykum! Men sizning gapirish bo'yicha ustozingizman. Bu yerda yozish ham, test ham yo'q, faqat gapiramiz. Darajangizni tanlang, birinchi darsni boshlaymiz."];
