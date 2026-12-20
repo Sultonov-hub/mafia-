@@ -7,9 +7,11 @@ var WEAK = { a: 1, an: 1, the: 1, is: 1, am: 1, are: 1, to: 1, of: 1, in: 1, on:
 var RIV = { think: ['sink', 'tink'], thank: ['sank', 'tank'], three: ['tree', 'free'], this: ['dis', 'these'], they: ['day'], there: ['dare'], mother: ['mudder'], weather: ['wetter'], very: ['wary', 'berry'], live: ['leave'], leave: ['live'], with: ['wit'], well: ['vell', 'bell'], we: ['he'], work: ['walk'], works: ['work', 'walks'], walk: ['work'], cooks: ['cook'], loves: ['love'], want: ['won'], bought: ['boat', 'but'], saves: ['save'], watched: ['watch'], started: ['start'], finished: ['finish'], lived: ['live'], worse: ['worst'], world: ['word'], had: ['head', 'have'], bad: ['bed'], man: ['men'], then: ['den', 'than'], than: ['den', 'then'], health: ['held'], months: ['month'], went: ['want', 'when'], "can't": ['can'], "don't": ['do'], going: ['go'], waiting: ['wait'], years: ['year'], brothers: ['brother'], rooms: ['room'], minutes: ['minute'], nights: ['night'], asked: ['ask'], promised: ['promise'], told: ['tell'] };
 var COM = 'he she you me my your not no yes do did go come make good time day big small new old people house school one two some any what when where who how because so but or if up down out now here water food see look like love need take give get know'.split(' ');
 var CMD = { repeat: 'repeat', again: 'repeat', 'repeat please': 'repeat', 'say again': 'repeat', next: 'next', skip: 'next', 'next please': 'next', slowly: 'slow', slower: 'slow', stop: 'pause' };
+// quloq farqlay olmaydigan, talaffuzi bir xil so'zlar
+var HOM = { two: 'to', too: 'to', here: 'hear', their: 'there', buy: 'by', bye: 'by', know: 'no', 'four': 'for', won: 'one', sea: 'see', write: 'right', wear: 'where', whether: 'weather', 'new': 'knew', hour: 'our', hi: 'high', piece: 'peace', meat: 'meet', would: 'wood', week: 'weak', son: 'sun' };
 function clean(s) { return String(s).toLowerCase().replace(/[’`]/g, "'").replace(/[^a-z'\- ]/g, ' ').replace(/\[unk\]/g, ' ').replace(/(^|\s)['-]+|['-]+(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim(); }
 function raw(s) { var c = clean(s); return c ? c.split(' ') : []; }
-function toks(s) { var o = []; raw(s).forEach(function (w) { (EXP[w] || w.replace(/-/g, ' ')).split(' ').forEach(function (x) { o.push(x); }); }); return o; }
+function toks(s) { var o = []; raw(s).forEach(function (w) { (EXP[w] || w.replace(/-/g, ' ')).split(' ').forEach(function (x) { o.push(HOM[x] || x); }); }); return o; }
 function vocab(t) {      // shu gap uchun quloq lug'ati
   var o = {}; raw(t).forEach(function (w) { w.split('-').forEach(function (x) { if (x) o[x] = 1; }); if (EXP[w]) EXP[w].split(' ').forEach(function (x) { o[x] = 1; }); (RIV[w] || []).forEach(function (x) { o[x] = 1; }); }); COM.forEach(function (w) { o[w] = 1; });
   Object.keys(CMD).forEach(function (k) { k.split(' ').forEach(function (x) { o[x] = 1; }); });
@@ -31,6 +33,7 @@ function stats(list) {   // [{t, sec}] -> umumiy ko'rsatkich
   var big = w.filter(function (x) { return x.length > 3; }), u = {}; big.forEach(function (x) { u[x] = 1; });
   return { sec: Math.round(sec), words: w.length, wpm: sec > 3 ? Math.round(w.length / sec * 60) : 0, uniq: big.length ? Math.round(Object.keys(u).length / big.length * 100) : 0, link: Object.keys(link) };
 }
-root.Score = { score: score, vocab: vocab, cmd: cmd, stats: stats, toks: toks, raw: raw, clean: clean };
+function pair(a, b) { var o = { '[unk]': 1, repeat: 1, again: 1, next: 1, skip: 1, slowly: 1, stop: 1 }; o[a] = 1; if (b) o[b] = 1; (RIV[a] || []).forEach(function (x) { o[x] = 1; }); return Object.keys(o).filter(function (w) { return !(root.Oov || {})[w]; }); }
+root.Score = { pair: pair, score: score, vocab: vocab, cmd: cmd, stats: stats, toks: toks, raw: raw, clean: clean };
 if (typeof module !== 'undefined') module.exports = root.Score;
 })(typeof window !== 'undefined' ? window : globalThis);

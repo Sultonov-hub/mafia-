@@ -108,7 +108,7 @@ public class MainActivity extends Activity {
         if (code != MIC) return; Ear e = asked; asked = null;
         if (r.length > 0 && r[0] == PackageManager.PERMISSION_GRANTED) { if (e != null) begin(e); } else js("Flow.onHeard({err:'mic'})");
     }
-    @Override protected void onPause() { super.onPause(); js("UI.onPause()"); }
+    @Override protected void onPause() { super.onPause(); if (asked == null) js("UI.onPause()"); /* ruxsat oynasi darsni to'xtatmasin */ }
     @Override protected void onDestroy() { Ear e = ear; if (e != null) e.cancel = true; if (tts != null) tts.shutdown(); if (player != null) try { player.release(); } catch (Exception ignored) { } web = null; super.onDestroy(); }
     @Override public void onBackPressed() {
         web.evaluateJavascript("(function(){try{return UI.back()}catch(e){return false}})()", new android.webkit.ValueCallback<String>() {

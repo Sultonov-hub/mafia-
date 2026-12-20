@@ -37,7 +37,7 @@ Ses.prototype.say = async function () {
 function sleep(ms) { return new Promise(function (f) { setTimeout(f, root.FAST ? 0 : ms); }); }
 // target bo'lsa, faqat shu gap atrofidagi so'zlarni tinglaydi; bo'lmasa erkin
 Ses.prototype.hear = async function (target, o) {
-  o = o || {}; var q = { g: target ? X.vocab(target) : null, max: o.max || 15, quiet: o.quiet || (target ? 1100 : 2200), nothing: o.nothing || 7000, aac: o.aac };
+  o = o || {}; var q = { g: o.g || (target ? X.vocab(target) : null), max: o.max || 15, quiet: o.quiet || (target ? 1100 : 2200), nothing: o.nothing || 7000, aac: o.aac };
   for (;;) {
     await this.gate(); if (!o.silent && N) { N.beep(); await sleep(230); } await this.gate(); root.UI.state('hear', { t: target || '', free: !target, max: o.max });
     var r = await rawHear(q); if (this.dead) throw 'dead'; root.UI.state('think');
@@ -116,7 +116,7 @@ async function pron(s, i) {
     if (w[1]) await s.say(en(w[1]), en(w[0]));      // farqini eshitsin
     await s.say(pick('rep')); var ok = false;
     for (var t = 0; t < 3 && !ok; t++) {
-      var h = await s.hear(w[0], { known: true }); if (h.skip) break; var a = X.raw(h.text), hit = a.indexOf(w[0]) >= 0, riv = w[1] && a.indexOf(w[1]) >= 0;
+      var h = await s.hear(w[0], { known: true, g: X.pair(w[0], w[1]) }); if (h.skip) break; var a = X.raw(h.text), hit = a.indexOf(w[0]) >= 0, riv = w[1] && a.indexOf(w[1]) >= 0;
       ok = hit && !(riv && a.length > 1 && a[a.length - 1] === w[1]); root.UI.result(w[0], w[2], { words: [{ w: w[0], ok: ok }] });
       if (ok) await s.say(pick(t ? 'fixed' : 'good')); else if (t < 2) { if (riv) await s.say(pick('heardas'), en(w[1]), pick('need'), en(w[0], 0.75), pick('rep')); else if (!h.text) await s.say(pick('none'), en(w[0])); else await s.say(pick('need'), en(w[0], 0.75), en(w[0]), pick('rep')); } else await s.say(pick('later'));
     }
