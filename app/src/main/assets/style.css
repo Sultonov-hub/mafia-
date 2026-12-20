@@ -1,0 +1,86 @@
+@font-face{font-family:Onest;font-weight:400;src:url(onest-latin-400-normal.woff2)}
+@font-face{font-family:Onest;font-weight:600;src:url(onest-latin-600-normal.woff2)}
+@font-face{font-family:Onest;font-weight:800;src:url(onest-latin-800-normal.woff2)}
+:root{--cob:#162a63;--deep:#0f1f4d;--anor:#d4304d;--zar:#f5b335;--paxta:#f5f6fb;--ink:#182247;--mute:#5d678a;--line:#dfe3f0;--ok:#1d8a5b}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%;background:var(--cob)}
+body{font:400 16px/1.45 Onest,sans-serif;color:var(--ink);-webkit-user-select:none;user-select:none;overflow-x:hidden}
+button{font:inherit;color:inherit;background:none;border:0;text-align:left}
+button:focus-visible{outline:3px solid var(--zar);outline-offset:2px}
+/* bosh sahifa */
+#home{min-height:100%;display:flex;flex-direction:column}
+.top{color:#fff;padding:18px 20px 26px}
+.bar{display:flex;align-items:center;justify-content:space-between;min-height:44px}
+.bar b{font-weight:800;font-size:19px}
+.bar .r{display:flex;align-items:center;gap:6px;color:#c9d2f0;font-size:14px}
+.ic{width:44px;height:44px;display:grid;place-items:center}
+.ic svg{width:22px;height:22px}
+svg{display:block}
+.go{display:flex;width:100%;align-items:center;gap:18px;margin-top:14px;color:#fff}
+.go .ros{width:124px;height:124px;flex:none}
+.go small{display:block;color:#c9d2f0;font-size:14px}
+.go h1{font-size:25px;line-height:1.15;font-weight:800;margin:3px 0 12px}
+.btn{display:inline-block;background:var(--zar);color:var(--deep);font-weight:800;border-radius:12px;padding:12px 20px;text-align:center}
+.btn.w{display:block;width:100%}
+.btn.ln{background:none;color:inherit;box-shadow:inset 0 0 0 2px currentColor}
+.body{flex:1;background:var(--paxta);border-radius:22px 22px 0 0;padding:14px 16px 40px}
+.tabs{display:flex;border-bottom:1px solid var(--line);margin:0 -16px 14px;padding:0 8px}
+.tabs button{flex:1;text-align:center;padding:12px 2px;font-weight:600;font-size:14.5px;color:var(--mute);border-bottom:3px solid transparent}
+.tabs .on{color:var(--ink);border-color:var(--anor)}
+.lv{display:flex;gap:8px;margin-bottom:8px}
+.lv button{flex:1;text-align:center;font-weight:800;padding:10px 0;border-radius:10px;background:#e7eaf5;color:var(--mute)}
+.lv .on{background:var(--cob);color:#fff}
+.hint{color:var(--mute);font-size:14.5px;margin:6px 2px 8px}
+.row{display:flex;width:100%;align-items:center;gap:14px;padding:14px 2px;border-bottom:1px solid var(--line);min-height:60px}
+.row .n{width:26px;font-weight:800;color:var(--anor);text-align:center;flex:none}
+.row span{flex:1;font-weight:600}
+.row span i{display:block;font-style:normal;font-weight:400;font-size:14px;color:var(--mute)}
+.row em{font-style:normal;font-weight:600;font-size:14px;color:var(--ok)}
+.due{display:flex;width:100%;align-items:center;justify-content:space-between;background:#fff;border:1.5px solid var(--zar);border-radius:14px;padding:13px 16px;margin-bottom:14px;font-weight:600}
+.due b{color:var(--anor)}
+/* dars ekrani */
+#ses{position:fixed;inset:0;background:var(--cob);color:#fff;display:flex;flex-direction:column;padding:12px 18px 18px}
+#ses .h{display:flex;align-items:center;gap:8px}
+#ses .h b{flex:1;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pg{height:5px;background:#2c427f;border-radius:3px;overflow:hidden;margin-top:6px}
+.pg i{display:block;height:100%;width:0;background:var(--zar);transition:width .4s}
+.mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0;gap:6px}
+#orb{width:min(66vw,40vh);height:min(66vw,40vh);padding:0}
+#st{font-weight:800;font-size:20px;margin-top:8px;text-align:center}
+#cap{min-height:118px;width:100%;text-align:center;font-size:21px;line-height:1.35;font-weight:600;overflow:auto;max-height:32vh;padding:0 4px}
+#cap p{font-size:16px;font-weight:400;color:#c9d2f0;margin-top:6px}
+#cap .no{color:#ffb3bf;text-decoration:underline;text-decoration-thickness:3px;text-decoration-color:var(--anor);text-underline-offset:5px}
+.ctl{display:flex;gap:8px}
+.ctl button{flex:1;text-align:center;font-size:13.5px;font-weight:600;padding:8px 0;border-radius:12px;background:#22387a}
+.ctl svg{width:24px;height:24px;margin:0 auto 4px}
+/* guldasta: so'zana naqshi */
+.ros g.o{transform-origin:100px 100px;transform:scale(calc(.84 + var(--l,0)*.17));transition:transform .13s linear}
+.ros g.i{transform-origin:100px 100px}
+.say .ros g.i{animation:nafas .55s ease-in-out infinite alternate}
+.think .ros g.i{animation:ayl 2.4s linear infinite}
+.hear .ros .c{fill:var(--zar)}
+.hear .ros .m{fill:var(--deep)}
+@keyframes nafas{from{transform:scale(.93)}to{transform:scale(1.07)}}
+@keyframes ayl{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.ros g{animation:none!important}}
+.res{width:100%;overflow:auto;padding:8px 0}
+.res h2{font-weight:800;font-size:28px;line-height:1.2;text-align:center;margin:14px 0 6px}
+.res>p{text-align:center;color:#c9d2f0}
+.res dl{display:grid;grid-template-columns:1fr auto;gap:10px 12px;margin:18px 0;border-top:1px solid #3a4f8c;padding-top:14px}
+.res dd{font-weight:800;text-align:right}
+.res ul{padding-left:20px;display:grid;gap:8px}
+.res .btn{margin-top:14px}
+#sheet{position:fixed;inset:0;background:rgba(10,18,50,.6);display:flex;align-items:flex-end;z-index:5}
+#sheet>div{background:var(--paxta);width:100%;max-height:88%;overflow:auto;border-radius:22px 22px 0 0;padding:20px 18px 26px}
+#sheet h2{font-weight:800;font-size:21px;margin-bottom:10px}
+#sheet h3{font-size:15px;font-weight:600;margin:18px 0 8px}
+.seg{display:flex;background:#e7eaf5;border-radius:12px;padding:4px}
+.seg button{flex:1;text-align:center;padding:10px 4px;font-size:14px;font-weight:600;border-radius:9px;color:var(--mute)}
+.seg .on{background:#fff;color:var(--ink)}
+input{width:100%;font:inherit;padding:13px 14px;border:1.5px solid #c5cce2;border-radius:12px;background:#fff;color:var(--ink);-webkit-user-select:text;user-select:text}
+#sheet p{color:var(--mute);font-size:14.5px;margin:8px 0}
+#sheet .btn{margin-top:12px}
+#sheet .ln{color:var(--cob)}
+.row em.low{color:var(--mute)}
+.res dd{white-space:nowrap}
