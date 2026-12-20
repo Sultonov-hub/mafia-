@@ -64,7 +64,7 @@ import uz.gapi.gapiring.Gapiring;
 
 /** Orion Ustoz: ekranlar assets ichida (HTML + JS), bu yerda mikrofon, kamera, ikki tilli ovoz, internet va eslatmalar. */
 public class MainActivity extends Activity {
-    private static final int MIC = 7, NOTE = 8, CAM = 21, GAL = 22, RATE = 16000;
+    private static final int MIC = 7, NOTE = 8, CAM = 21, GAL = 22, BOOK = 23, RATE = 16000;
     private WebView web;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private volatile Gapiring gapi;
@@ -181,6 +181,7 @@ public class MainActivity extends Activity {
 
     // ---------------------------------------------------------------- kamera va galereya
     @Override protected void onActivityResult(int req, int res, final Intent data) {
+        if (req == BOOK) { addBook(res == RESULT_OK && data != null ? data.getData() : null); return; }
         if (req != CAM && req != GAL) return;
         final Uri u = req == CAM ? PhotoProvider.URI : data == null ? null : data.getData();
         if (res != RESULT_OK || u == null) { js("onPhoto(null,null)"); return; }
@@ -202,6 +203,23 @@ public class MainActivity extends Activity {
             } catch (Throwable e) { js("onPhoto(null,null)"); }
         } }).start();
     }
+
+    // ---------------------------------------------------------------- o'quvchining PDF kitoblari (faqat ilovaning ichki xotirasida)
+    private File book(String id) { File d = new File(getFilesDir(), "books"); d.mkdirs(); return new File(d, id + ".pdf"); }
+    private void addBook(final Uri u) {
+        if (u == null) { js("onBook(null,null,0,null)"); return; }
+        new Thread(new Runnable() { @Override public void run() {
+            String id = "k" + System.currentTimeMillis(), name = "Kitob", err = "bad"; File f = book(id); int n = 0;
+            try (android.database.Cursor c = getContentResolver().query(u, new String[]{android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) { if (c != null && c.moveToFirst() && c.getString(0) != null) name = c.getString(0); } catch (Exception ignored) { }
+            try {
+                try (InputStream in = getContentResolver().openInputStream(u); FileOutputStream o = new FileOutputStream(f)) { byte[] b = new byte[65536]; int k; long all = 0; while ((k = in.read(b)) > 0) { o.write(b, 0, k); all += k; if (all > 150L * 1024 * 1024) { err = "big"; throw new Exception("big"); } } }
+                try (android.os.ParcelFileDescriptor d = android.os.ParcelFileDescriptor.open(f, android.os.ParcelFileDescriptor.MODE_READ_ONLY); android.graphics.pdf.PdfRenderer r = new android.graphics.pdf.PdfRenderer(d)) { n = r.getPageCount(); }
+                if (n < 1) throw new Exception("empty");
+                js("onBook(" + q(id) + "," + q(name) + "," + n + ",null)");
+            } catch (SecurityException e) { f.delete(); js("onBook(null,null,0,'lock')"); } catch (Throwable e) { f.delete(); js("onBook(null,null,0," + q(err) + ")"); }
+        } }).start();
+    }
+    private final Object pdf = new Object();   // PdfRenderer bir vaqtda bitta betni ochadi
 
     private static byte[] readAll(InputStream in) throws Exception {
         ByteArrayOutputStream o = new ByteArrayOutputStream(); byte[] b = new byte[65536]; int n; while ((n = in.read(b)) > 0) o.write(b, 0, n); return o.toByteArray();
@@ -371,6 +389,23 @@ public class MainActivity extends Activity {
                     } else startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), GAL);
                 } catch (Exception e) { js("onPhoto(null,null)"); }
             } });
+        }
+
+        // ---- kitoblar
+        @JavascriptInterface public void pickBook() { ui.post(new Runnable() { @Override public void run() { try { startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("application/pdf").addCategory(Intent.CATEGORY_OPENABLE), BOOK); } catch (Exception e) { js("onBook(null,null,0,'bad')"); } } }); }
+        @JavascriptInterface public void delBook(String id) { if (id.matches("k\\d+")) book(id).delete(); }
+        @JavascriptInterface public void bookPage(final String id, final int p) {
+            if (!id.matches("k\\d+")) return;
+            new Thread(new Runnable() { @Override public void run() { synchronized (pdf) {
+                try (android.os.ParcelFileDescriptor d = android.os.ParcelFileDescriptor.open(book(id), android.os.ParcelFileDescriptor.MODE_READ_ONLY); android.graphics.pdf.PdfRenderer r = new android.graphics.pdf.PdfRenderer(d); android.graphics.pdf.PdfRenderer.Page g = r.openPage(p)) {
+                    float z = Math.min(1150f / g.getWidth(), 1700f / g.getHeight());
+                    Bitmap b = Bitmap.createBitmap(Math.max(1, Math.round(g.getWidth() * z)), Math.max(1, Math.round(g.getHeight() * z)), Bitmap.Config.ARGB_8888); b.eraseColor(Color.WHITE);
+                    g.render(b, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
+                    ByteArrayOutputStream o = new ByteArrayOutputStream(); b.compress(Bitmap.CompressFormat.JPEG, 78, o); b.recycle();
+                    String n = "photo_" + System.currentTimeMillis() + ".jpg"; try (FileOutputStream f = new FileOutputStream(new File(media(), n))) { f.write(o.toByteArray()); }
+                    js("onPage(" + q(n) + "," + q("data:image/jpeg;base64," + Base64.encodeToString(o.toByteArray(), Base64.NO_WRAP)) + ")");
+                } catch (Throwable e) { js("onPage(null,null)"); }
+            } } }).start();
         }
 
         // ---- eslatmalar

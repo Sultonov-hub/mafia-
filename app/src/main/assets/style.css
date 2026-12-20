@@ -72,3 +72,5 @@ textarea{min-height:230px;line-height:1.6;resize:none}input:focus,textarea:focus
 .hb div{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:14px}.hb span{width:38%;line-height:1.25}.hb i{height:14px;border-radius:3px;background:var(--bd)}details summary{cursor:pointer;padding:2px 0}details[open] summary{margin-bottom:8px}
 [data-back]{margin-top:10px}.opt .en,.why .en{font-weight:600}
 #app>h1:first-child{padding-top:22px}
+.pg{background:#fff;border:1px solid var(--line);border-radius:12px;min-height:200px;overflow:auto;margin-bottom:6px}.pg p{padding:60px 16px;margin:0}.pg img{display:block;width:100%}.pg.zoom img{width:210%;max-width:none}[data-pv],[data-nx].ic{font-size:30px;line-height:1}
+.rs{margin-top:14px}
