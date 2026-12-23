@@ -61,7 +61,7 @@ fun Variant.describe(durationSec: Int = 0): String {
 @Composable
 fun MediaDetail(item: MediaItem, folders: List<String>, model: MainViewModel, modifier: Modifier = Modifier, onQueued: () -> Unit = {}) {
     val context = LocalContext.current
-    var selected by rememberSaveable(item.id) { mutableIntStateOf(0) }
+    var selected by rememberSaveable(item.id) { mutableIntStateOf(item.variants.indexOfFirst { it.longEdge in 1..1920 }.coerceAtLeast(0)) }
     var folder by rememberSaveable(item.id) { mutableStateOf("") }
     var duplicate by remember(item.id) { mutableStateOf(false) }
     val variant = item.variants[selected.coerceIn(item.variants.indices)]
@@ -94,6 +94,7 @@ fun MediaDetail(item: MediaItem, folders: List<String>, model: MainViewModel, mo
                     RadioButton(index == selected, onClick = null)
                     Column(Modifier.padding(start = 12.dp)) {
                         Text(option.label, style = MaterialTheme.typography.titleSmall)
+                        if (option.mime == "video/ogg") Text("Telefon pleyeri ochmasligi mumkin (VLC kerak)", color = Palette.Warn, style = MaterialTheme.typography.bodySmall)
                         Text(option.describe(), color = Palette.Muted, style = MaterialTheme.typography.bodySmall)
                     }
                 }

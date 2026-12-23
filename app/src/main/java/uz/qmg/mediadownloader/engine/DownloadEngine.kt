@@ -245,7 +245,7 @@ class DownloadEngine(
         val meter = SpeedMeter(done)
         var savedAt = System.nanoTime()
         var shownAt = 0L
-        FileOutputStream(file, appending).use { output ->
+        try { FileOutputStream(file, appending).use { output ->
             val input = body.byteStream()
             val buffer = ByteArray(64 * 1024)
             while (true) {
@@ -264,8 +264,9 @@ class DownloadEngine(
                     dao.setProgress(row.id, done, total, validator)
                 }
             }
+        } } finally {
+            withContext(NonCancellable) { dao.setProgress(row.id, done, total, validator) }
         }
-        dao.setProgress(row.id, done, total, validator)
         if (total > 0 && done < total) throw IOException("Aloqa uzildi: $done / $total")
         if (total > 0 && done > total) {
             file.delete()

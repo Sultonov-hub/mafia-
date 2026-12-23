@@ -49,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -67,8 +68,9 @@ import uz.qmg.mediadownloader.search.SourceState
 fun SearchScreen(model: MainViewModel, folders: List<String>, go: (Tab) -> Unit) {
     val state by model.search.collectAsStateWithLifecycle()
     val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
     var opened by remember { mutableStateOf<MediaItem?>(null) }
-    val submit = { focus.clearFocus(); model.search() }
+    val submit = { focus.clearFocus(); keyboard?.hide(); model.search() }
 
     LazyVerticalGrid(
         GridCells.Adaptive(156.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 28.dp),

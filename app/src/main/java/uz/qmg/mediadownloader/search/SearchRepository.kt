@@ -42,6 +42,7 @@ class CommonsSource(private val api: MediaWikiApi) : SearchSource {
         } else {
             api.searchVideos("filetype:video $terms", 16, (page - 1) * 16)
         }
+        if (response.error != null) throw java.io.IOException(response.error.code)
         return response.query?.pages.orEmpty().sortedBy { it.index }.mapNotNull(Mappers::wiki)
     }
 }

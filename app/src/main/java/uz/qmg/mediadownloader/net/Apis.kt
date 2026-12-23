@@ -47,7 +47,8 @@ interface MediaWikiApi {
     suspend fun englishTitle(@Query("gsrsearch") query: String): WikiResponse
 }
 
-@Serializable data class WikiResponse(val query: WikiQuery? = null)
+@Serializable data class WikiResponse(val query: WikiQuery? = null, val error: WikiError? = null)
+@Serializable data class WikiError(val code: String = "", val info: String = "")
 @Serializable data class WikiQuery(val pages: List<WikiPage> = emptyList())
 
 @Serializable

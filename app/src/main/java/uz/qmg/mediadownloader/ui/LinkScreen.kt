@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -47,7 +48,8 @@ fun LinkScreen(model: MainViewModel, folders: List<String>, go: (Tab) -> Unit) {
     val state by model.link.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val focus = LocalFocusManager.current
-    val submit = { focus.clearFocus(); model.resolveLink() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val submit = { focus.clearFocus(); keyboard?.hide(); model.resolveLink() }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 28.dp)) {
         item {
             ScreenTitle("Havola orqali yuklash", "Havolani joylang, qaysi sifatlar borligini tekshirib beramiz.")

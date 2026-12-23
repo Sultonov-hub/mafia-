@@ -38,7 +38,11 @@ object Mappers {
                 .map { Variant(it.transcodekey!!.substringBefore('.'), it.src, it.type.substringBefore(';'), it.width.roundToInt(), it.height.roundToInt()) }
                 .distinctBy { it.label }
         } else {
-            listOf(original)
+            // Wikimedia tayyorlab beradigan standart o'lchamlar: og'ir asl nusxa o'rniga yengilroq variant
+            val thumb = info.thumburl?.substringBefore('?')?.takeIf { it.contains("/thumb/") && it.contains("/500px-") }
+            listOf(original) + listOf("Full HD" to 1920, "HD" to 1280).filter { thumb != null && info.width > it.second }.map { (label, width) ->
+                Variant(label, thumb!!.replace("/500px-", "/${width}px-"), null, width, (info.height.toDouble() * width / info.width).roundToInt())
+            }
         }
         return MediaItem(
             id = "commons:${page.pageid}",

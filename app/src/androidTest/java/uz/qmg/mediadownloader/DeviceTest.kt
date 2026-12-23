@@ -7,10 +7,12 @@ import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -112,6 +114,10 @@ class LiveTest {
         println("QMG live images ${images.sources}")
         assertTrue(images.sources.toString(), images.items.any { it.source == "Wikimedia Commons" })
         assertTrue(images.sources.toString(), images.items.any { it.source == "Openverse" })
+        val light = images.items.first { it.source == "Wikimedia Commons" && it.variants.size == 3 }
+        val probe = graph.resolver.resolve(light.variants.last().url)
+        println("QMG live light ${light.variants.last().url} $probe")
+        assertTrue(probe is Resolved.Ready)
         val videos = graph.search.search("mountain", MediaKind.VIDEO, Quality.FULL_HD, 1)
         println("QMG live videos ${videos.sources} ${videos.items.firstOrNull()?.variants}")
         assertTrue(videos.items.isNotEmpty() && videos.items.all { it.bestEdge >= 1920 })
@@ -149,6 +155,7 @@ class LiveTest {
         val paused = graph.dao.get(id)!!
         println("QMG live paused ${paused.status} ${paused.downloadedBytes}/${paused.totalBytes}")
         assertEquals(Status.PAUSED, paused.status)
+        assertTrue(paused.downloadedBytes > 0)
         graph.resume(id)
         val done = withTimeout(300_000) { graph.dao.observeAll().first { all -> all.first { it.id == id }.status in setOf(Status.COMPLETED, Status.FAILED) } }.first { it.id == id }
         assertEquals(done.error, Status.COMPLETED, done.status)
@@ -211,6 +218,23 @@ class UiTest {
         Thread.sleep(3000)
         shot("7_detail")
         assertNotNull(ui.onNodeWithText("Sifat va format"))
+    }
+
+    @Test fun e_yuklashJarayoni() {
+        val graph = (context.applicationContext as App).graph
+        runBlocking {
+            val item = (graph.resolver.resolve("https://archive.org/details/BigBuckBunny_124") as Resolved.Ready).items.first()
+            graph.enqueue(item, item.variants.maxBy { it.sizeBytes }, force = true)
+        }
+        tab("DOWNLOADS")
+        ui.waitUntilAtLeastOneExists(hasTestTag("active"), 20_000)
+        runBlocking { withTimeout(60_000) { graph.engine.progress.first { p -> p.values.any { (it.fraction ?: 0f) > 0.05f } } } }
+        val dir = File(context.filesDir, "shots").apply { mkdirs() }
+        InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()?.let { b -> File(dir, "9_active.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+        ui.onNodeWithContentDescription("To‘xtatib turish").performClick()
+        ui.waitUntilAtLeastOneExists(hasContentDescription("Davom ettirish"), 20_000)
+        ui.onNodeWithContentDescription("Bekor qilish").performClick()
+        ui.waitUntilDoesNotExist(hasTestTag("active"), 20_000)
     }
 
     @Test fun d_sozlamalar() {

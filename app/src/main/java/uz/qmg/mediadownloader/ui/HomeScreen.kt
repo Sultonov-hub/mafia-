@@ -93,7 +93,7 @@ fun HomeScreen(model: MainViewModel, library: Library, go: (Tab) -> Unit) {
                 LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(library.recent, key = { it.id }) { row ->
                         Column(Modifier.width(132.dp).clickable { openFile(context, row, model) }) {
-                            Thumb(row.contentUri, row.kind, Modifier.fillMaxWidth().aspectRatio(1f).clip(cardShape))
+                            Thumb(row.contentUri, row.kind, Modifier.fillMaxWidth().aspectRatio(1f).clip(cardShape), fallback = row.thumbUrl)
                             Text(row.title, Modifier.padding(top = 6.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
                         }
                     }

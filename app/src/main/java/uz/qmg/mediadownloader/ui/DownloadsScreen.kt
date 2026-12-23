@@ -145,7 +145,7 @@ private fun FileRow(row: DownloadRow, folders: List<String>, model: MainViewMode
     var deleting by remember { mutableStateOf(false) }
     var moving by remember { mutableStateOf(false) }
     Row(modifier.fillMaxWidth().clip(cardShape).background(Palette.Graphite).clickable { openFile(context, row, model) }.padding(10.dp).testTag("file"), verticalAlignment = Alignment.CenterVertically) {
-        Thumb(row.contentUri, row.kind, Modifier.size(64.dp).clip(controlShape))
+        Thumb(row.contentUri, row.kind, Modifier.size(64.dp).clip(controlShape), fallback = row.thumbUrl)
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Text(row.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
             Text(

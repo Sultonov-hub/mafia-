@@ -103,10 +103,12 @@ fun StreamBar(fraction: Float?, active: Boolean, modifier: Modifier = Modifier, 
 }
 
 @Composable
-fun Thumb(model: Any?, kind: MediaKind, modifier: Modifier = Modifier, scale: ContentScale = ContentScale.Crop) {
+fun Thumb(model: Any?, kind: MediaKind, modifier: Modifier = Modifier, scale: ContentScale = ContentScale.Crop, fallback: String? = null) {
+    var failed by remember(model) { mutableStateOf(false) }
     Box(modifier.background(Palette.GraphiteHigh), contentAlignment = Alignment.Center) {
         Icon(if (kind == MediaKind.VIDEO) Icons.Outlined.Movie else Icons.Outlined.Image, null, tint = Palette.Line, modifier = Modifier.size(28.dp))
-        if (model != null) AsyncImage(model, contentDescription = null, contentScale = scale, modifier = Modifier.fillMaxSize())
+        val shown = if (failed) fallback else model
+        if (shown != null) AsyncImage(shown, contentDescription = null, contentScale = scale, modifier = Modifier.fillMaxSize(), onError = { failed = true })
     }
 }
 

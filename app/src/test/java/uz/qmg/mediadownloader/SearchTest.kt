@@ -66,6 +66,9 @@ class SearchTest {
         assertEquals("CC BY-SA 4.0", item.license)
         assertEquals(listOf("Asl nusxa", "720p"), item.variants.map { it.label })
         assertEquals(12, item.durationSec)
+        val photo = Mappers.wiki(json<WikiResponse>("""{"query":{"pages":[{"title":"File:B.jpg","imageinfo":[{"url":"https://u.org/b.jpg","thumburl":"https://u.org/thumb/a/ab/B.jpg/500px-B.jpg?utm=1","mime":"image/jpeg","width":4000,"height":2000}]}]}}""").query!!.pages.single())!!
+        assertEquals(listOf(4000, 1920, 1280), photo.variants.map { it.width })
+        assertEquals("https://u.org/thumb/a/ab/B.jpg/1280px-B.jpg", photo.variants.last().url)
         val svg = json<WikiResponse>("""{"query":{"pages":[{"title":"File:A.svg","imageinfo":[{"url":"https://u.org/a.svg","mime":"image/svg+xml","width":10,"height":10}]}]}}""")
         assertNull(Mappers.wiki(svg.query!!.pages.single()))
     }

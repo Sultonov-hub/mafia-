@@ -77,6 +77,7 @@ class ResolverTest {
 
     @Test fun `Internet Archive, Vimeo va X javoblari`() {
         val a = ArchiveAdapter.map("film", Http.json.decodeFromString<ArchiveItem>("""{"metadata":{"title":["Film"],"creator":"C","licenseurl":"https://creativecommons.org/publicdomain/mark/1.0/"},"files":[{"name":"film 1.mp4","size":"100","width":"640","height":"480","source":"original"},{"name":"film 1.ogv","size":"50","source":"derivative"},{"name":"film.xml","size":"5"},{"name":"yopiq.mp4","size":"9","private":"true"}]}""")) as Resolved.Ready
+        assertEquals(listOf("video/mp4", "video/ogg"), a.items.single().variants.map { it.mime })
         assertEquals("https://archive.org/download/film/film%201.mp4", a.items.single().variants.first().url)
         assertEquals("publicdomain/mark/1.0", a.items.single().license)
         assertTrue(ArchiveAdapter.map("x", Http.json.decodeFromString<ArchiveItem>("""{"metadata":{"access-restricted-item":"true"},"files":[{"name":"a.mp4","size":"1"}]}""")) is Resolved.Info)

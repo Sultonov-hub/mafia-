@@ -38,6 +38,8 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import uz.qmg.mediadownloader.data.Status
@@ -61,6 +63,8 @@ fun AppShell(model: MainViewModel, requested: Tab?, onRequestDone: () -> Unit) {
     }
     BackHandler(enabled = tab != Tab.HOME) { tab = Tab.HOME }
 
+    val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(Unit) { model.messages.collect { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(it) } }
     val library by model.library.collectAsStateWithLifecycle()
@@ -74,7 +78,7 @@ fun AppShell(model: MainViewModel, requested: Tab?, onRequestDone: () -> Unit) {
             NavigationBar(containerColor = Palette.Graphite) {
                 Tab.entries.forEach { item ->
                     NavigationBarItem(
-                        selected = tab == item, onClick = { tab = item }, modifier = Modifier.testTag("tab_${item.name}"),
+                        selected = tab == item, onClick = { focus.clearFocus(); keyboard?.hide(); tab = item }, modifier = Modifier.testTag("tab_${item.name}"),
                         icon = {
                             BadgedBox(badge = { if (item == Tab.DOWNLOADS && live > 0) Badge(containerColor = Palette.Violet) { Text("$live") } }) {
                                 Icon(item.icon, contentDescription = null)

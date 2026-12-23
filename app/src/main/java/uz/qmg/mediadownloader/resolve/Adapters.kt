@@ -137,6 +137,8 @@ class ArchiveAdapter(private val api: ArchiveApi) : PlatformAdapter {
 
     companion object {
         private val videoTypes = mapOf("mp4" to "video/mp4", "webm" to "video/webm", "ogv" to "video/ogg", "mkv" to "video/x-matroska", "mov" to "video/quicktime")
+        /** Android ochadigan formatlar ro'yxat boshida turadi. */
+        private val playable = listOf("video/mp4", "video/webm", "video/x-matroska", "video/quicktime")
         private val imageTypes = mapOf("jpg" to "image/jpeg", "jpeg" to "image/jpeg", "png" to "image/png", "gif" to "image/gif")
         private fun JsonElement?.text(): String? = when (this) {
             is JsonPrimitive -> contentOrNull
@@ -172,7 +174,7 @@ class ArchiveAdapter(private val api: ArchiveApi) : PlatformAdapter {
             val videos = open.mapNotNull { f -> videoTypes[f.name.substringAfterLast('.').lowercase()]?.let { f to variant(f, it) } }
                 .groupBy { it.first.name.substringBeforeLast('.').removeSuffix(".ia").removeSuffix("_512kb") }
                 .entries.take(20).map { (name, files) ->
-                    build(MediaKind.VIDEO, name, if (name == id) title else "$title: ${name.substringAfterLast('/')}", files.map { it.second }.sortedByDescending { it.sizeBytes })
+                    build(MediaKind.VIDEO, name, if (name == id) title else "$title: ${name.substringAfterLast('/')}", files.map { it.second }.sortedWith(compareBy<Variant> { playable.indexOf(it.mime).let { i -> if (i < 0) 9 else i } }.thenByDescending { it.sizeBytes }))
                 }
             val images = if (videos.isNotEmpty()) emptyList() else open.filter { it.source == "original" && !it.name.startsWith("__") }
                 .mapNotNull { f -> imageTypes[f.name.substringAfterLast('.').lowercase()]?.let { f to variant(f, it) } }
