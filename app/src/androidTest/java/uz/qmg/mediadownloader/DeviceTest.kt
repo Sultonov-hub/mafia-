@@ -32,6 +32,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeFalse
 import org.junit.Before
 import org.junit.FixMethodOrder
 import org.junit.Rule
@@ -45,6 +46,7 @@ import uz.qmg.mediadownloader.data.MediaKind
 import uz.qmg.mediadownloader.data.Quality
 import uz.qmg.mediadownloader.data.Status
 import uz.qmg.mediadownloader.resolve.Resolved
+import uz.qmg.mediadownloader.search.SourceState
 import uz.qmg.mediadownloader.security.FileInspector
 import uz.qmg.mediadownloader.security.SecretId
 import uz.qmg.mediadownloader.security.SecretStore
@@ -112,14 +114,16 @@ class LiveTest {
     @Test fun commonsVaOpenverseQidiruvi() = runBlocking {
         val images = graph.search.search("Registan Samarkand", MediaKind.IMAGE, Quality.ANY, 1)
         println("QMG live images ${images.sources}")
-        assertTrue(images.sources.toString(), images.items.any { it.source == "Wikimedia Commons" })
         assertTrue(images.sources.toString(), images.items.any { it.source == "Openverse" })
+        val busy = (images.sources["Wikimedia Commons"] as? SourceState.Failed)?.reason?.contains("band") == true
+        assumeFalse("Wikimedia hozir band", busy) // sinov serverining umumiy IP manzili cheklanganda
         val light = images.items.first { it.source == "Wikimedia Commons" && it.variants.size == 3 }
         val probe = graph.resolver.resolve(light.variants.last().url)
         println("QMG live light ${light.variants.last().url} $probe")
         assertTrue(probe is Resolved.Ready)
         val videos = graph.search.search("mountain", MediaKind.VIDEO, Quality.FULL_HD, 1)
         println("QMG live videos ${videos.sources} ${videos.items.firstOrNull()?.variants}")
+        assumeFalse((videos.sources["Wikimedia Commons"] as? SourceState.Failed)?.reason?.contains("band") == true)
         assertTrue(videos.items.isNotEmpty() && videos.items.all { it.bestEdge >= 1920 })
     }
 

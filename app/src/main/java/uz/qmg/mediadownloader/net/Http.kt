@@ -19,6 +19,9 @@ import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import uz.qmg.mediadownloader.security.UnsafeUrlException
 import uz.qmg.mediadownloader.security.UrlGuard
 
+/** Xizmat vaqtincha band: xabari foydalanuvchiga ko'rsatiladi. */
+class SourceBusyException(message: String) : IOException(message)
+
 object Http {
     const val USER_AGENT = "QMGMediaDownloader/1.0 (Android; https://github.com/Sultonov-hub/mafia-)"
 
@@ -51,6 +54,7 @@ object Http {
     /** Texnik xatoni foydalanuvchi tushunadigan gapga aylantiradi. */
     fun explain(error: Throwable): String = when (error) {
         is UnsafeUrlException -> error.message ?: "Havola xavfsiz emas"
+        is SourceBusyException -> error.message ?: "Manba hozir band"
         is HttpException -> explainCode(error.code())
         is UnknownHostException -> "Sayt topilmadi yoki internet yo‘q"
         is SocketTimeoutException -> "Sayt javob bermayapti, birozdan keyin urinib ko‘ring"

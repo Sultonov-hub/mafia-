@@ -19,6 +19,7 @@ import uz.qmg.mediadownloader.net.PexelsVideos
 import uz.qmg.mediadownloader.net.PixabayImages
 import uz.qmg.mediadownloader.net.PixabayVideos
 import uz.qmg.mediadownloader.net.WikiResponse
+import uz.qmg.mediadownloader.search.CommonsSource
 import uz.qmg.mediadownloader.search.Mappers
 import uz.qmg.mediadownloader.search.PexelsSource
 import uz.qmg.mediadownloader.search.ResultCache
@@ -109,6 +110,19 @@ class SearchTest {
         assertTrue(all.sources["B"] is SourceState.Failed)
         assertEquals(SourceState.NeedsKey, all.sources["Pexels"])
         assertEquals(listOf("1"), repo.search("x", MediaKind.IMAGE, Quality.UHD, 1).items.map { it.id })
+    }
+
+    @Test fun `band manba qayta so'raladi, baribir band bo'lsa ochiq aytiladi`() = runBlocking {
+        val server = MockWebServer().apply { start() }
+        val busy = """{"error":{"code":"cirrussearch-too-busy-error","info":"busy"}}"""
+        val source = CommonsSource(Http.api(Http.base(), server.url("/").toString()), retryMs = 1)
+        server.enqueue(MockResponse().setBody(busy))
+        server.enqueue(MockResponse().setBody("""{"query":{"pages":[{"title":"File:B.jpg","imageinfo":[{"url":"https://u.org/b.jpg","mime":"image/jpeg","width":10,"height":10}]}]}}"""))
+        assertEquals(1, source.search("x", MediaKind.IMAGE, 1).size)
+        repeat(3) { server.enqueue(MockResponse().setBody(busy)) }
+        val outcome = SearchRepository(listOf(source), FakeSecrets(), ResultCache(Files.createTempDirectory("c").toFile())).search("y", MediaKind.IMAGE, Quality.ANY, 1)
+        assertTrue((outcome.sources.values.single() as SourceState.Failed).reason.contains("band"))
+        server.shutdown()
     }
 
     @Test fun `kesh 24 soatdan keyin eskiradi va kalitni saqlamaydi`() {

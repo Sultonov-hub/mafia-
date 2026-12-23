@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.TimeoutCancellationException
@@ -25,6 +26,7 @@ import uz.qmg.mediadownloader.net.MediaWikiApi
 import uz.qmg.mediadownloader.net.OpenverseApi
 import uz.qmg.mediadownloader.net.PexelsApi
 import uz.qmg.mediadownloader.net.PixabayApi
+import uz.qmg.mediadownloader.net.SourceBusyException
 import uz.qmg.mediadownloader.security.SecretId
 import uz.qmg.mediadownloader.security.Secrets
 
@@ -34,16 +36,20 @@ interface SearchSource {
     suspend fun search(terms: String, kind: MediaKind, page: Int): List<MediaItem>
 }
 
-class CommonsSource(private val api: MediaWikiApi) : SearchSource {
+class CommonsSource(private val api: MediaWikiApi, private val retryMs: Long = 1_500) : SearchSource {
     override val name = "Wikimedia Commons"
     override suspend fun search(terms: String, kind: MediaKind, page: Int): List<MediaItem> {
-        val response = if (kind == MediaKind.IMAGE) {
-            api.searchImages("filetype:bitmap $terms", 24, (page - 1) * 24)
-        } else {
-            api.searchVideos("filetype:video $terms", 16, (page - 1) * 16)
+        // Wikimedia yuklama ko'p paytda 200 kodi bilan "too busy" xatosini qaytaradi
+        repeat(3) { attempt ->
+            val response = if (kind == MediaKind.IMAGE) {
+                api.searchImages("filetype:bitmap $terms", 24, (page - 1) * 24)
+            } else {
+                api.searchVideos("filetype:video $terms", 16, (page - 1) * 16)
+            }
+            if (response.error == null) return response.query?.pages.orEmpty().sortedBy { it.index }.mapNotNull(Mappers::wiki)
+            if (attempt < 2) delay(retryMs * (attempt + 1))
         }
-        if (response.error != null) throw java.io.IOException(response.error.code)
-        return response.query?.pages.orEmpty().sortedBy { it.index }.mapNotNull(Mappers::wiki)
+        throw SourceBusyException("hozir band, birozdan keyin qayta qidiring")
     }
 }
 
