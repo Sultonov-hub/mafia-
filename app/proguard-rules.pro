@@ -1,0 +1,4 @@
+-keepattributes *Annotation*, InnerClasses, Signature, Exceptions
+-dontwarn org.conscrypt.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.openjsse.**
