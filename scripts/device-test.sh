@@ -3,6 +3,7 @@
 set -uo pipefail
 PKG=uz.qmg.mediadownloader
 OUT=${OUT:-out}; mkdir -p "$OUT"
+adb shell settings put global hide_error_dialogs 1 # emulyator launcheri xato oynasi ekranni to'smasin
 adb install -r -t app/build/outputs/apk/debug/app-debug.apk
 adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb logcat -c
