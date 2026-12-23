@@ -1,0 +1,5 @@
+<paths>
+    <cache-path name="preview" path="preview/" />
+    <external-path name="xotira" path="." />
+    <root-path name="sd" path="storage/" />
+</paths>
