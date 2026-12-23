@@ -80,7 +80,7 @@ fun AppShell(model: MainViewModel, requested: Tab?, onRequestDone: () -> Unit) {
                     NavigationBarItem(
                         selected = tab == item, onClick = { focus.clearFocus(); keyboard?.hide(); tab = item }, modifier = Modifier.testTag("tab_${item.name}"),
                         icon = {
-                            BadgedBox(badge = { if (item == Tab.DOWNLOADS && live > 0) Badge(containerColor = Palette.Violet) { Text("$live") } }) {
+                            BadgedBox(badge = { if (item == Tab.DOWNLOADS && live > 0) Badge(containerColor = Palette.Lilac, contentColor = Palette.Ink) { Text("$live") } }) {
                                 Icon(item.icon, contentDescription = null)
                             }
                         },

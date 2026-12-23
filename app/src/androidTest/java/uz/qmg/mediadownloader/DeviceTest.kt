@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
@@ -232,7 +233,12 @@ class UiTest {
         }
         tab("DOWNLOADS")
         ui.waitUntilAtLeastOneExists(hasTestTag("active"), 20_000)
-        runBlocking { withTimeout(60_000) { graph.engine.progress.first { p -> p.values.any { (it.fraction ?: 0f) > 0.05f } } } }
+        // Foiz ekranda haqiqatan ko'rinishi va o'sishi shart
+        ui.waitUntil(60_000) {
+            ui.onAllNodes(hasText("%", substring = true)).fetchSemanticsNodes().any { n ->
+                (n.config[SemanticsProperties.Text].first().text.removeSuffix("%").toIntOrNull() ?: 0) >= 5
+            }
+        }
         val dir = File(context.filesDir, "shots").apply { mkdirs() }
         InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()?.let { b -> File(dir, "9_active.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
         ui.onNodeWithContentDescription("To‘xtatib turish").performClick()

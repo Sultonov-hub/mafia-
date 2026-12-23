@@ -40,7 +40,8 @@ sleep 10
 tap "Yuklangan" || SMOKE=fail
 sleep 3
 adb exec-out screencap -p > "$OUT/release_downloads.png"
-adb shell content query --uri content://media/external/images/media --projection _display_name:_size | tee "$OUT/media.txt" | grep -q "Example" || SMOKE=fail
+adb shell content query --uri content://media/external/images/media --projection _display_name:_size > "$OUT/media.txt"
+grep -q "Example" "$OUT/media.txt" || SMOKE=fail
 adb logcat -d -b crash > "$OUT/release_crash.txt"
 grep -q "$PKG" "$OUT/release_crash.txt" && SMOKE=fail
 echo "RELEASE_SMOKE=$SMOKE" | tee "$OUT/smoke.txt"
