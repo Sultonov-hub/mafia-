@@ -151,7 +151,7 @@ fun Pill(text: String, selected: Boolean, color: Color = C.Violet, tag: String =
 fun Pills(content: @Composable RowScope.() -> Unit) = Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp), Arrangement.spacedBy(8.dp), content = content)
 
 @Composable
-fun Tag(text: String, color: Color) = Text(text, Modifier.clip(RoundedCornerShape(7.dp)).background(color.copy(alpha = .16f)).padding(horizontal = 8.dp, vertical = 3.dp), color, style = MaterialTheme.typography.labelSmall)
+fun Tag(text: String, color: Color) = Text(text, Modifier.clip(RoundedCornerShape(7.dp)).background(color.copy(alpha = .16f)).padding(horizontal = 8.dp, vertical = 3.dp), lerp(color, Color.White, .4f), style = MaterialTheme.typography.labelSmall)
 
 @Composable fun H(text: String) = Text(text, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.titleMedium)
 @Composable fun P(text: String, color: Color = C.Muted, modifier: Modifier = Modifier) = Text(text, modifier, color, style = MaterialTheme.typography.bodyMedium)

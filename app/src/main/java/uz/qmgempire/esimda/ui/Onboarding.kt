@@ -16,6 +16,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Rule
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -68,7 +69,7 @@ fun WelcomeScreen(nav: Nav) {
     data class Card(val icon: ImageVector, val title: String, val text: String, val points: List<String>)
     val cards = listOf(
         Card(Icons.Rounded.Restore, t("Yo‘qolganini izlab topadi"), t("ESIMDA telefoningizda hali saqlanib turgan nusxalarni qidiradi."), listOf(t("Savatdagi va yashirin papkalardagi fayllar"), t("Kesh ichidagi rasm nusxalari"), t("Telegram, Instagram va WhatsApp zaxiralari"))),
-        Card(Icons.Rounded.Rule, t("Ochig‘ini aytadi"), t("Har bir topilma yonida qayerdan olingani va qanchalik ishonchli ekani yoziladi."), listOf(t("Butunlay o‘chirilgan va ustidan yozilgan faylni hech qaysi ilova qaytara olmaydi"), t("Thumbnail hech qachon original deb ko‘rsatilmaydi"), t("Ijtimoiy tarmoq serveridagi xabar tiklanmaydi"))),
+        Card(Icons.AutoMirrored.Rounded.Rule, t("Ochig‘ini aytadi"), t("Har bir topilma yonida qayerdan olingani va qanchalik ishonchli ekani yoziladi."), listOf(t("Butunlay o‘chirilgan va ustidan yozilgan faylni hech qaysi ilova qaytara olmaydi"), t("Thumbnail hech qachon original deb ko‘rsatilmaydi"), t("Ijtimoiy tarmoq serveridagi xabar tiklanmaydi"))),
         Card(Icons.Rounded.CloudOff, t("Hammasi telefonda qoladi"), t("Ilovada internet ruxsati umuman yo‘q, shuning uchun ma’lumotingiz tashqariga chiqa olmaydi."), listOf(t("Hech narsa o‘chirilmaydi, faqat nusxa olinadi"), t("Login va parol so‘ralmaydi"), t("Faqat o‘z telefoningizda yoki egasining roziligi bilan ishlating"))),
     )
     val pager = rememberPagerState { cards.size }
@@ -110,6 +111,7 @@ fun PrivacyScreen(vm: MainVm, nav: Nav) {
 
 fun android.content.Context.appSettings() = startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 
+@androidx.annotation.RequiresApi(30)
 fun android.content.Context.askAllFiles() {
     val own = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     runCatching { startActivity(own) }.onFailure { runCatching { startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.onFailure { appSettings() } }

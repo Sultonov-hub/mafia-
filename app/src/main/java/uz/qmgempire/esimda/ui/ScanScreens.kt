@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.InsertDriveFile
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -35,7 +36,7 @@ import uz.qmgempire.esimda.scan.Root
 import uz.qmgempire.esimda.scan.ScanRequest
 
 val Kind.title get() = when (this) { Kind.IMAGE -> t("Rasmlar"); Kind.VIDEO -> t("Videolar"); Kind.AUDIO -> t("Audio"); Kind.DOCUMENT -> t("Hujjatlar"); Kind.OTHER -> t("Boshqa") }
-val Kind.icon get() = when (this) { Kind.IMAGE -> Icons.Rounded.Image; Kind.VIDEO -> Icons.Rounded.Movie; Kind.AUDIO -> Icons.Rounded.GraphicEq; Kind.DOCUMENT -> Icons.Rounded.Description; Kind.OTHER -> Icons.Rounded.InsertDriveFile }
+val Kind.icon get() = when (this) { Kind.IMAGE -> Icons.Rounded.Image; Kind.VIDEO -> Icons.Rounded.Movie; Kind.AUDIO -> Icons.Rounded.GraphicEq; Kind.DOCUMENT -> Icons.Rounded.Description; Kind.OTHER -> Icons.AutoMirrored.Rounded.InsertDriveFile }
 
 @Composable
 fun ModeScreen(nav: Nav) = Page(t("Rejimni tanlang"), nav::back) {

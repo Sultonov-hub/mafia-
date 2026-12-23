@@ -64,7 +64,7 @@ interface EsimdaDao {
     @Query("SELECT * FROM sessions WHERE id = :id") suspend fun session(id: Long): Session?
     @Query("SELECT * FROM sessions WHERE id = :id") fun watchSession(id: Long): Flow<Session?>
     @Query("SELECT * FROM sessions ORDER BY id DESC") fun sessions(): Flow<List<Session>>
-    @Query("SELECT * FROM sessions WHERE found > 0 ORDER BY id DESC LIMIT 1") fun lastSession(): Flow<Session?>
+    @Query("SELECT * FROM sessions WHERE found > 0 ORDER BY mode = 'IMPORT', id DESC LIMIT 1") fun lastSession(): Flow<Session?>
     @Query("UPDATE sessions SET state = 'STOPPED', finishedAt = startedAt WHERE state = 'RUNNING'") suspend fun closeStale()
     @Query("DELETE FROM sessions WHERE id = :id") suspend fun dropSession(id: Long)
     @Query("DELETE FROM found WHERE sessionId = :id") suspend fun dropFound(id: Long)

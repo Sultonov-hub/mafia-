@@ -93,7 +93,7 @@ fun RecordsScreen(vm: MainVm, nav: Nav, k: RecKind) {
         if (sel.isNotEmpty() && k != RecKind.SMS) NeonButton(t("Telefonga qaytarish (%d)", sel.size), icon = Icons.Rounded.Restore, tag = "restore") {
             val w = repo.writePermission(k)!!
             if (!Access.has(ctx, w)) ask(listOf(w)) else work { val pick = gone.filter { it.key in sel }; val n = repo.restore(pick); sel = emptySet(); t("%d ta yozuv qaytarildi", n) to (n == pick.size) }
-        } else NeonButton(if ((v?.archived ?: 0) == 0) t("Arxiv yaratish") else t("Arxivni yangilash"), icon = Icons.Rounded.Inventory2, tag = "snapshot") { work { val n = repo.snapshot(k); t("Arxivda %d ta yozuv bor", n) to true } }
+        } else NeonButton(if ((v?.archived ?: 0) == 0) t("Arxiv yaratish") else t("Arxivni yangilash"), icon = Icons.Rounded.Inventory2, enabled = v != null, tag = "snapshot") { work { val n = repo.snapshot(k); t("Arxivda %d ta yozuv bor", n) to true } }
     }) {
         Column(Modifier.padding(horizontal = 20.dp), Arrangement.spacedBy(10.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Pill(t("O‘chirilgan · %s", humanCount(gone.size)), tab == 0, tag = "tab_gone") { tab = 0 }; Pill(t("Telefonda · %s", humanCount(v?.current?.size ?: 0)), tab == 1, tag = "tab_now") { tab = 1; sel = emptySet() } }

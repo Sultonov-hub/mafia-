@@ -54,6 +54,10 @@ private fun scan(r: ScanRequest): List<Found> = runBlocking {
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
 class ModuleTest {
     @Test fun a_tezkorSkanerVaTiklash() {
+        val files = listOf("DCIM/Camera/oddiy.jpg", "DCIM/Camera/nusxa.jpg", "DCIM/Camera/savatga.jpg", "Pictures/Telegram/tg_rasm.jpg", "Movies/video.mp4", "Music/ovoz.mp3", "Download/hujjat.pdf").map { File(sd, it).path }
+        val left = java.util.concurrent.CountDownLatch(files.size)
+        android.media.MediaScannerConnection.scanFile(ctx, files.toTypedArray(), null) { _, _ -> left.countDown() }
+        assertTrue(left.await(30, java.util.concurrent.TimeUnit.SECONDS))
         if (Build.VERSION.SDK_INT >= 30) {
             val id = ctx.contentResolver.query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, arrayOf("_id"), "_display_name = 'savatga.jpg'", null, null)!!.use { assertTrue("savatga.jpg indekslanmagan", it.moveToFirst()); it.getLong(0) }
             ctx.contentResolver.update(ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id), ContentValues().apply { put("is_trashed", 1) }, null, null)
@@ -186,7 +190,7 @@ class ModuleTest {
 class UiTest {
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
     private fun shot(name: String) {
-        Thread.sleep(1200)
+        Thread.sleep(1200); ui.waitForIdle(); Thread.sleep(300)
         val dir = File(ctx.filesDir, "shots").apply { mkdirs() }
         InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()?.let { b -> File(dir, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
     }
@@ -245,8 +249,28 @@ class UiTest {
             Thread.sleep(500)
             ui.runOnUiThread { vm.show(uz.qmgempire.esimda.ui.Filter(s.id, f.kind, existing = true, text = n)) }
             wait(hasTestTag("file")); Thread.sleep(800)
-            ui.onAllNodesWithTag("file")[0].performClick(); wait(hasTestTag("recover_one")); Thread.sleep(2500); shot("3_$n")
+            ui.onAllNodesWithTag("file")[0].performClick(); wait(hasTestTag("recover_one")); if (f.kind == Kind.DOCUMENT) wait(hasContentDescription("Birinchi sahifa"), 20_000); Thread.sleep(1500); shot("3_$n")
             back(); back(); wait(hasTestTag("home"))
         }
+    }
+
+    /** Android 11+: tizim oynasi orqali savatdagi fayl eski joyiga qaytadi. */
+    @Test fun d_savatdanQaytarish() {
+        if (Build.VERSION.SDK_INT < 30) return
+        wait(hasTestTag("home"), 20_000)
+        val s = runBlocking { g.dao.sessions().first().last { it.mode == Mode.QUICK } }
+        val f = runBlocking { g.dao.query(uz.qmgempire.esimda.ui.Filter(s.id, text = "savatga", limit = 10).query()).first() }.single { it.origin == Origin.TRASH }
+        ui.onNodeWithTag("home").performScrollToNode(hasTestTag("tile_images")); ui.onNodeWithTag("tile_images").performClick()
+        val vm = androidx.lifecycle.ViewModelProvider(ui.activity)[uz.qmgempire.esimda.ui.MainVm::class.java]
+        ui.runOnUiThread { vm.show(uz.qmgempire.esimda.ui.Filter(s.id, Kind.IMAGE, text = "savatga")) }
+        ui.waitUntil(20_000) { ui.onAllNodesWithTag("file").fetchSemanticsNodes().size == 1 }
+        ui.onNodeWithTag("file").performClick(); tap("untrash")
+        val auto = InstrumentationRegistry.getInstrumentation().uiAutomation
+        var clicked = false
+        repeat(20) { if (!clicked) { Thread.sleep(700); auto.rootInActiveWindow?.takeIf { it.packageName != ctx.packageName }?.findAccessibilityNodeInfosByText("Allow")?.lastOrNull { it.isClickable }?.let { clicked = it.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) } } }
+        assertTrue("tizim oynasi chiqmadi", clicked)
+        wait(hasText("Fayl galereyadagi eski joyiga qaytdi."), 20_000); shot("4_untrash")
+        assertTrue(File(sd, "DCIM/Camera/savatga.jpg").exists())
+        assertEquals(f.name, "savatga.jpg")
     }
 }

@@ -8,6 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -41,7 +42,7 @@ fun SettingsScreen(vm: MainVm, nav: Nav) {
     Page(t("Sozlamalar"), nav::back) {
         H(t("Tiklash"))
         RowItem(Icons.Rounded.Folder, t("Saqlash joyi"), s.destination?.let { Uri.parse(it).lastPathSegment } ?: t("Galereyadagi ESIMDA papkasi"), C.Cyan, { tree.launch(null) })
-        if (s.destination != null) GhostButton(t("Odatdagi joyga qaytarish"), icon = Icons.Rounded.Undo) { vm.set(Prefs.DEST, null) }
+        if (s.destination != null) GhostButton(t("Odatdagi joyga qaytarish"), icon = Icons.AutoMirrored.Rounded.Undo) { vm.set(Prefs.DEST, null) }
         Toggle(Icons.Rounded.Schedule, t("Kundalik arxiv"), t("SMS, kontakt va qo‘ng‘iroqlar kuniga bir marta shifrlangan arxivga qo‘shiladi. Faqat ruxsat berilganlari."), s.autoSnapshot, "auto") { vm.set(Prefs.AUTO, it); vm.g.jobs.autoSnapshot(it) }
         H(t("Ko‘rinish"))
         Toggle(Icons.Rounded.Animation, t("Animatsiyalar"), t("O‘chirilsa, telefon yengilroq ishlaydi va batareya tejaladi."), s.animations, "motion") { vm.set(Prefs.ANIMATIONS, it) }

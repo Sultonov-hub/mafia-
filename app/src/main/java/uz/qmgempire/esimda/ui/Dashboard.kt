@@ -70,7 +70,7 @@ fun DashboardScreen(vm: MainVm, nav: Nav) {
     val enter = remember { Animatable(if (motion) 0f else 1f) }
     LaunchedEffect(Unit) { enter.animateTo(1f, tween(650)) }
 
-    LazyVerticalGrid(GridCells.Adaptive(150.dp), Modifier.fillMaxSize().backdrop().testTag("home"), contentPadding = WindowInsets.safeDrawing.asPaddingValues().let { p -> PaddingValues(20.dp, p.calculateTopPadding() + 12.dp, 20.dp, p.calculateBottomPadding() + 24.dp) },
+    LazyVerticalGrid(GridCells.Adaptive(150.dp), Modifier.fillMaxSize().backdrop().safeDrawingPadding().testTag("home"), contentPadding = PaddingValues(20.dp, 12.dp, 20.dp, 24.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {

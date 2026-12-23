@@ -174,7 +174,7 @@ fun PreviewScreen(vm: MainVm, nav: Nav, id: Long) {
     val untrash = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { if (it.resultCode == android.app.Activity.RESULT_OK) message = t("Fayl galereyadagi eski joyiga qaytdi.") }
     val f = file ?: return Page("", nav::back) { CircularProgressIndicator(color = C.Cyan) }
     Page(f.name, nav::back, bottom = {
-        if (Build.VERSION.SDK_INT >= 30 && f.origin == Origin.TRASH && f.mediaUri != null) GhostButton(t("Savatdan eski joyiga qaytarish"), icon = Icons.Rounded.SettingsBackupRestore, color = C.Good) {
+        if (Build.VERSION.SDK_INT >= 30 && f.origin == Origin.TRASH && f.mediaUri != null) GhostButton(t("Savatdan eski joyiga qaytarish"), icon = Icons.Rounded.SettingsBackupRestore, color = C.Good, tag = "untrash") {
             runCatching { untrash.launch(IntentSenderRequest.Builder(MediaStore.createTrashRequest(ctx.contentResolver, listOf(Uri.parse(f.mediaUri)), false).intentSender).build()) }.onFailure { message = t("Tizim ruxsat bermadi. «Nusxasini tiklash»dan foydalaning.") }
         }
         NeonButton(if (f.recoverable) t("Nusxasini tiklash") else t("Nusxasini saqlash"), icon = Icons.Rounded.Restore, enabled = f.status != Status.UNKNOWN, tag = "recover_one") { vm.selection.value = setOf(f.id); nav.go("confirm") }

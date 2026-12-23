@@ -89,7 +89,7 @@ fun ChatScreen(vm: MainVm, nav: Nav, id: Long) {
                     if (m.text.isNotBlank()) Text(m.text, style = MaterialTheme.typography.bodyMedium)
                     if (m.media.isNotBlank()) {
                         val type = FileType.ofName(m.media)
-                        if (m.scheme != null && type?.kind == Kind.IMAGE) Thumb(m, Kind.IMAGE, Modifier.fillMaxWidth().heightIn(max = 220.dp).aspectRatio(1.4f).clip(RoundedCornerShape(10.dp)))
+                        if (m.scheme != null && type?.kind == Kind.IMAGE) Thumb(m, Kind.IMAGE, Modifier.fillMaxWidth().height(220.dp).clip(RoundedCornerShape(10.dp)))
                         else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { Icon(type?.kind?.icon ?: Icons.Rounded.AttachFile, null, Modifier.size(18.dp), C.Muted); Muted(if (m.scheme == null) t("%s (eksportda fayl yo‘q)", m.media) else m.media) }
                     }
                 }

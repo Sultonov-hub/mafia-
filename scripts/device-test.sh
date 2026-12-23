@@ -11,6 +11,8 @@ grant() {
   for p in READ_SMS READ_CONTACTS WRITE_CONTACTS READ_CALL_LOG WRITE_CALL_LOG READ_EXTERNAL_STORAGE WRITE_EXTERNAL_STORAGE READ_MEDIA_IMAGES READ_MEDIA_VIDEO READ_MEDIA_AUDIO POST_NOTIFICATIONS; do adb shell pm grant $PKG android.permission.$p 2>/dev/null; done
   [ "$API" -ge 30 ] && adb shell appops set --uid $PKG MANAGE_EXTERNAL_STORAGE allow
 }
+# Yangi emulyatorda /sdcard bir oz keyin ulanadi: ungacha yozilgan fayllar yo'qoladi
+for _ in $(seq 1 60); do adb shell 'touch /sdcard/Download/.t && ls /sdcard/Android' >/dev/null 2>&1 && break; sleep 2; done; sleep 25
 adb shell mkdir -p $S /sdcard/DCIM/Camera /sdcard/Pictures/Telegram /sdcard/Pictures/.thumbnails /sdcard/.maxfiy /sdcard/Android/.Trash/com.sec.android.gallery3d /sdcard/Keshlar /sdcard/Movies /sdcard/Music
 for f in foto1.jpg foto2.jpg foto3.jpg card.img.gz; do adb push $R/$f $S/ >/dev/null; done
 adb shell touch $S/.nomedia
@@ -24,7 +26,6 @@ adb push $R/rasm.png /sdcard/Keshlar/kengaytmasiz
 head -c 14000 $R/foto1.jpg > /tmp/kesik.jpg; adb push /tmp/kesik.jpg /sdcard/.maxfiy/kesik.jpg
 (head -c 3001 /dev/zero; cat $R/foto1.jpg; head -c 777 /dev/zero; cat $R/foto3.jpg; head -c 999 /dev/zero) > /tmp/imgcache.0; adb push /tmp/imgcache.0 /sdcard/Keshlar/imgcache.0
 adb push $R/video.mp4 /sdcard/Movies/video.mp4; adb push $R/ovoz.mp3 /sdcard/Music/ovoz.mp3; adb push $R/hujjat.pdf /sdcard/Download/hujjat.pdf
-for f in DCIM/Camera/oddiy.jpg DCIM/Camera/nusxa.jpg DCIM/Camera/savatga.jpg Pictures/Telegram/tg_rasm.jpg Movies/video.mp4 Music/ovoz.mp3 Download/hujjat.pdf; do adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/$f >/dev/null; done
 adb emu sms send +998901234567 "Salom ESIMDA"
 adb shell settings put system screen_off_timeout 1800000
 sleep 5
