@@ -91,4 +91,19 @@ class RecoveryTest {
         assertTrue(Similarity.distance(h, h2) <= 5)
         assertEquals(listOf(listOf("a", "b")), Similarity.groups(listOf("a" to h, "b" to h2, "c" to h.inv(), "d" to 0L, "e" to 0L)))
     }
+
+    @Test fun `kamera fayli va haqiqiy sana aniqlanadi`() {
+        val utc = java.time.ZoneOffset.UTC
+        fun day(p: String) = Places.dateInName(p, utc)?.let { java.time.Instant.ofEpochMilli(it).toString() }
+        assertEquals("2024-05-12T10:15:00Z", day("/x/IMG_20240512_101500.jpg"))
+        assertEquals("2024-05-12T10:15:00Z", day("/x/.trashed-1700000000-VID_20240512_101500.mp4"))
+        assertEquals("2023-05-13T12:00:00Z", day("/x/IMG-20230513-WA0001.jpg"))
+        assertEquals("2024-01-02T03:04:05Z", day("/x/photo_2024-01-02_03-04-05.jpg"))
+        assertNull(day("/x/1700000001.jpg")); assertNull(day("/x/99999999.jpg"))
+        assertEquals("Kamera", Places.app("/storage/emulated/0/MIUI/Gallery/cloud/.trashBin/IMG_20240512_101500.jpg"))
+        assertEquals("Kamera", Places.app("/storage/emulated/0/DCIM/Camera/a.jpg"))
+        assertEquals("Telegram", Places.app("/storage/emulated/0/Pictures/Telegram/IMG_20240512_101500.jpg"))
+        assertEquals("2024-11-05T10:20:30Z", java.time.Instant.ofEpochMilli(Formats.movieDate(Cursor(BytesSource(res("eski.mp4"))), 0)!!).toString())
+        assertNull(Formats.movieDate(Cursor(BytesSource(res("video.mp4"))), 0))
+    }
 }

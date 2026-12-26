@@ -59,8 +59,29 @@ class Scanner(private val ctx: Context, private val dao: EsimdaDao, private val 
 
     private suspend fun add(f: Found) {
         if (f.kind !in req.kinds) return
-        batch += f
+        batch += if (f.recoverable) dated(f) else f
         if (batch.size >= 250) flush()
+    }
+
+    /**
+     * Kesh va savatdagi faylning tizim sanasi ko'pincha noto'g'ri. Haqiqiy sana avval fayl ichidan
+     * (EXIF, mvhd), keyin nomidan olinadi: "oxirgi 2 yil" filtri shunga tayanadi.
+     */
+    private fun dated(f: Found): Found {
+        var camera = false
+        val inside = runCatching {
+            when (f.type) {
+                FileType.JPEG, FileType.HEIC, FileType.WEBP, FileType.PNG -> if (f.size > (40L shl 20)) null else opener.stream(f).use { s ->
+                    val e = androidx.exifinterface.media.ExifInterface(s.buffered())
+                    camera = !e.getAttribute("Make").isNullOrBlank()
+                    @Suppress("RestrictedApi") (e.dateTimeOriginal ?: e.dateTime)?.takeIf { it > 946_684_800_000 }
+                }
+                FileType.MP4, FileType.MOV, FileType.GP3 -> if (f.scheme == Scheme.ZIP) null else opener.source(f.scheme, f.path).use { Formats.movieDate(Cursor(it), f.offset) }
+                else -> null
+            }
+        }.getOrNull()
+        val date = inside ?: (if (f.region) null else Places.dateInName(f.entry.ifEmpty { f.name })) ?: f.date
+        return f.copy(date = date, app = f.app ?: if (camera) Places.CAMERA else null)
     }
 
     private suspend fun flush() {

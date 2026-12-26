@@ -2,7 +2,7 @@
 
 **Raqamli xotirangiz yana siz bilan!** — QMG EMPIRE · Powered by AI
 
-Android 10+ uchun raqamli xotirani izlash va tiklash ilovasi. Package: `uz.qmgempire.esimda`, versiya 1.0.0.
+Android 10+ uchun raqamli xotirani izlash va tiklash ilovasi. Package: `uz.qmgempire.esimda`, versiya 1.0.1.
 Internet ruxsati yo‘q: hech qanday ma’lumot telefondan chiqmaydi.
 
 ## Nima ishlaydi
@@ -55,7 +55,7 @@ Kalit va parol repoga yuklanmaydi (`.gitignore`). Kalit yo‘qolsa, ilovani yang
 
 ## Testlar
 
-`app/src/test` — 16 ta test, jumladan haqiqiy FAT kartadan `mdel` bilan o‘chirilgan 7 ta faylni baytma-bayt tiklash.
+`app/src/test` — 17 ta test, jumladan haqiqiy FAT kartadan `mdel` bilan o‘chirilgan 7 ta faylni baytma-bayt tiklash.
 `app/src/androidTest` + `scripts/device-test.sh` — emulyatorda (Android 10, 11, 12, 14) skaner, tiklash, import, arxiv, AI va barcha ekranlar.
 
 Google Play uchun eslatma: «Barcha fayllar», SMS va qo‘ng‘iroqlar ruxsati alohida ariza talab qiladi va rad etilishi mumkin.

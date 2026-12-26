@@ -20,7 +20,7 @@ enum class SortBy(val title: String, val sql: String) { NEW("Yangi", "date DESC"
 
 data class Filter(
     val session: Long = 0, val kind: Kind? = null, val status: Status? = null, val existing: Boolean = false, val app: String? = null,
-    val label: String? = null, val duplicates: Boolean = false, val text: String = "", val sort: SortBy = SortBy.NEW, val limit: Int = 300,
+    val label: String? = null, val duplicates: Boolean = false, val text: String = "", val since: Long? = null, val before: Long? = null, val sort: SortBy = SortBy.NEW, val limit: Int = 300,
 ) {
     fun query(columns: String = "*", limited: Boolean = true): SimpleSQLiteQuery {
         val w = StringBuilder("sessionId = ?")
@@ -33,6 +33,8 @@ data class Filter(
         status?.let { and("status = ?", it.name) }
         (app ?: q.app)?.let { and("app = ?", it) }
         (label ?: q.label)?.let { and("label = ?", it) }
+        since?.let { and("date >= ?", it) }
+        before?.let { and("date > 0 AND date < ?", it) }
         q.from?.let { and("date >= ?", it) }
         q.to?.let { and("date < ?", it) }
         q.minSize?.let { and("size >= ?", it) }

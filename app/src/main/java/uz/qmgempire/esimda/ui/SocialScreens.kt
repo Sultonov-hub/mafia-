@@ -60,6 +60,7 @@ fun SocialScreen(vm: MainVm, nav: Nav, p: Platform) {
         }
         if (chats.isNotEmpty()) H(t("Suhbatlar · %d", chats.size))
         chats.take(300).forEach { c -> RowItem(Icons.Rounded.Forum, c.title, t("%s ta xabar · oxirgisi %s", humanCount(c.count), date(c.lastAt)), C.Blue, { nav.go("chat/${c.id}") }, "chat") }
+        if (p == Platform.TELEGRAM) RowItem(Icons.Rounded.CloudDownload, t("Eski rasm va videolarni qaytarish"), t("Telegram ularni bulutda saqlaydi: telefondan o‘chgan bo‘lsa ham qayta yuklab olinadi"), C.Good, { nav.go("old") })
         H(t("Telefondagi fayllar"))
         last?.let { s -> RowItem(Icons.Rounded.PermMedia, t("%s media fayllari", p.title), t("Oxirgi skanerlashdan: ilova papkalarida qolgan rasm, video va ovozlar"), C.Violet, { vm.show(Filter(s.id, app = p.title, existing = true)); nav.go("found") }) }
             ?: RowItem(Icons.Rounded.Radar, t("Telefonni skanerlash"), t("%s papkasida qolgan rasm va videolarni topadi", p.title), C.Violet, { nav.go("quick") })
@@ -96,5 +97,38 @@ fun ChatScreen(vm: MainVm, nav: Nav, id: Long) {
             }
             if (list.size >= n) item { GhostButton(t("Eskiroq xabarlar")) { n += 400 } }
         }
+    }
+}
+
+/** Telefon xotirasida nusxasi qolmagan eski suratlar uchun haqiqiy yo'llar. */
+@Composable
+fun OldMediaScreen(nav: Nav) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    fun open(url: String, none: String) { runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(url))) }.onFailure { android.widget.Toast.makeText(ctx, none, android.widget.Toast.LENGTH_LONG).show() } }
+    Page(t("Eski rasm va videolar"), nav::back) {
+        P(t("Bir-ikki yil oldin o‘chirilgan suratning nusxasi telefonda ko‘pincha qolmaydi. Lekin u boshqa joyda turgan bo‘lishi mumkin. Shu tartibda tekshiring:"))
+        Glass(glow = C.Blue) {
+            Text(t("1. Telegram buluti"), style = MaterialTheme.typography.titleMedium)
+            P(t("Telegram’da yuborilgan yoki kelgan rasm va videolar serverda yillab turadi. Telefon xotirasidan o‘chgan bo‘lsa ham, xabar o‘chirilmagan bo‘lsa, qayta yuklanadi."), C.Text)
+            P(t("Suhbatni oching → tepadagi ismni bosing → «Media» → suratni oching → ⋮ → «Galereyaga saqlash». «Saqlangan xabarlar»ni ham ko‘ring."))
+            P(t("Hammasini birdan olish uchun: kompyuterda Telegram Desktop → eksport (rasm va videolarni belgilang, hajm chegarasini oshiring) → ZIP’ni shu ilovaning Telegram bo‘limida oching."))
+            GhostButton(t("Telegram’ni ochish"), icon = Icons.Rounded.OpenInBrowser) { open("tg://", t("Telegram o‘rnatilmagan")) }
+        }
+        Glass(glow = C.Good) {
+            Text(t("2. Google Foto"), style = MaterialTheme.typography.titleMedium)
+            P(t("Zaxiralash yoqilgan bo‘lsa, kamera suratlari yillab saqlanadi. Hamma Google hisoblaringizni birma-bir tekshiring. Savatda esa ko‘pi bilan 60 kun turadi."), C.Text)
+            GhostButton(t("Google Foto’ni ochish"), icon = Icons.Rounded.PhotoLibrary) { open("https://photos.google.com/", t("Brauzer topilmadi")) }
+            GhostButton(t("Google Foto savati"), icon = Icons.Rounded.DeleteOutline) { open("https://photos.google.com/trash", t("Brauzer topilmadi")) }
+        }
+        Glass(glow = C.Violet) {
+            Text(t("3. Eski telefon, SD karta, kompyuter"), style = MaterialTheme.typography.titleMedium)
+            P(t("SD kartadan o‘chirilgan fayl yillar o‘tib ham qaytishi mumkin, chunki u odatda shifrlanmagan. Kartaga yangi narsa yozmang. Kompyuterda uning obrazini (.img) oling va bu yerda oching."), C.Text)
+            GhostButton(t("Disk obrazini ochish"), icon = Icons.Rounded.SdCard) { nav.go("deep") }
+        }
+        Glass(glow = C.Warn) {
+            Text(t("4. Yaqinlaringizdan so‘rang"), style = MaterialTheme.typography.titleMedium)
+            P(t("Surat WhatsApp, Telegram yoki Instagram orqali yuborilgan bo‘lsa, qabul qilgan odamda qolgan bo‘lishi mumkin."), C.Text)
+        }
+        Note(t("Bu joylarning hech birida bo‘lmasa, telefonning ichki xotirasidan butunlay o‘chirilgan surat qaytmaydi. «Hammasini tiklaymiz» degan pullik ilovalarga ishonmang."), C.Warn)
     }
 }

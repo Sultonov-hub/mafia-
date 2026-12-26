@@ -72,6 +72,13 @@ class ModuleTest {
         one("tg_rasm.jpg").let { assertEquals("Telegram", it.app) }
         if (Build.VERSION.SDK_INT >= 30) one("savatga").let { assertEquals(Origin.TRASH, it.origin); assertEquals("savatga.jpg", it.name) }
 
+        one("VID_20251105").let { assertEquals(Origin.RECYCLE, it.origin); assertEquals("Kamera", it.app); assertEquals("2024-11-05", java.time.Instant.ofEpochMilli(it.date).toString().take(10)) }
+        val cut = java.time.Instant.parse("2025-06-01T00:00:00Z").toEpochMilli()
+        runBlocking {
+            assertEquals(1, g.dao.query(uz.qmgempire.esimda.ui.Filter(all.first().sessionId, app = "Kamera", before = cut).query()).first().size)
+            assertTrue(g.dao.query(uz.qmgempire.esimda.ui.Filter(all.first().sessionId, app = "Kamera", since = cut, existing = true).query()).first().any { it.name == "oddiy.jpg" })
+        }
+
         val pick = all.filter { it.recoverable && it.status != Status.UNKNOWN }
         val batch = g.jobs.startRecover(pick.map { it.id }, null)
         val rows = runBlocking { withTimeout(120_000) { g.jobs.recover.first { it?.batch == batch && !it.running } }; g.dao.batch(batch).first() }
@@ -212,7 +219,7 @@ class UiTest {
         ui.onNodeWithTag("home").performTouchInput { swipeDown(); swipeDown() }
         tap("scan"); shot("07_mode"); tap("mode_quick"); shot("08_quick"); tap("start")
         wait(hasTestTag("open_results"), 120_000); shot("09_done"); tap("open_results")
-        wait(hasTestTag("file")); Thread.sleep(1500); shot("10_found")
+        wait(hasTestTag("file")); Thread.sleep(1500); shot("10_found"); tap("old"); shot("10_old"); back(); wait(hasTestTag("file"))
         ui.onAllNodesWithTag("file")[0].performClick(); wait(hasTestTag("recover_one")); Thread.sleep(1500); shot("11_preview")
         tap("recover_one"); wait(hasTestTag("confirm")); shot("12_confirm"); tap("confirm")
         wait(hasTestTag("result"), 60_000); shot("13_result"); tap("home_button")

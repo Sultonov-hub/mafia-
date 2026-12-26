@@ -25,6 +25,7 @@ adb push $R/foto2.jpg /sdcard/Pictures/.thumbnails/99999999.jpg
 adb push $R/rasm.png /sdcard/Keshlar/kengaytmasiz
 head -c 14000 $R/foto1.jpg > /tmp/kesik.jpg; adb push /tmp/kesik.jpg /sdcard/.maxfiy/kesik.jpg
 (head -c 3001 /dev/zero; cat $R/foto1.jpg; head -c 777 /dev/zero; cat $R/foto3.jpg; head -c 999 /dev/zero) > /tmp/imgcache.0; adb push /tmp/imgcache.0 /sdcard/Keshlar/imgcache.0
+adb shell mkdir -p /sdcard/MIUI/Gallery/cloud/.trashBin; adb push $R/eski.mp4 /sdcard/MIUI/Gallery/cloud/.trashBin/VID_20251105_102030.mp4
 adb push $R/video.mp4 /sdcard/Movies/video.mp4; adb push $R/ovoz.mp3 /sdcard/Music/ovoz.mp3; adb push $R/hujjat.pdf /sdcard/Download/hujjat.pdf
 adb emu sms send +998901234567 "Salom ESIMDA"
 adb shell settings put system screen_off_timeout 1800000

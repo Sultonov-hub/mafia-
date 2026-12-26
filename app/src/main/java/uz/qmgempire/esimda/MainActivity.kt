@@ -95,6 +95,7 @@ private fun Screens(vm: MainVm, c: NavHostController) {
         composable("confirm") { ConfirmScreen(vm, nav) }
         composable("results/{batch}") { ResultsScreen(vm, nav, it.arguments!!.getString("batch")!!.toLong()) }
         composable("history") { HistoryScreen(vm, nav) }
+        composable("old") { OldMediaScreen(nav) }
         composable("ai") { AiScreen(vm, nav) }
         composable("social/{p}") { SocialScreen(vm, nav, Platform.valueOf(it.arguments!!.getString("p")!!)) }
         composable("chat/{id}") { ChatScreen(vm, nav, it.arguments!!.getString("id")!!.toLong()) }

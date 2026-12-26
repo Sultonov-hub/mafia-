@@ -332,6 +332,25 @@ object Formats {
         return if (end > c.size) cut(c.size, p, "Video uzilib qolgan") else Extent(end - p, true)
     }
 
+    /** MP4/MOV ichidagi suratga olingan vaqt (mvhd). Yozilmagan bo'lsa null. */
+    fun movieDate(c: Cursor, p: Long): Long? {
+        var q = p
+        repeat(64) {
+            var len = c.be32(q)
+            val name = c.ascii(q + 4, 4)
+            if (len == 1L) len = c.be64(q + 8)
+            if (name == "moov") {
+                if (!c.matches(q + 12, "mvhd")) return null
+                val secs = if (c.u8(q + 16) == 1) c.be64(q + 20) else c.be32(q + 20)
+                val ms = (secs - 2_082_844_800L) * 1000 // 1904-yildan hisoblanadi
+                return ms.takeIf { secs > 0 && it in 946_684_800_000..System.currentTimeMillis() + 86_400_000 }
+            }
+            if (len < 8 || q + len >= c.size) return null
+            q += len
+        }
+        return null
+    }
+
     /** Alohida fayl to'liqmi. Imzo kengaytmaga mos kelmasa, haqiqiy tur qaytadi. */
     fun check(src: ByteSource, declared: FileType? = null): Pair<FileType?, Extent> {
         val c = Cursor(src)

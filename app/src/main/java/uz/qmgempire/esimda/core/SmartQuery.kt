@@ -49,6 +49,7 @@ object SmartQuery {
                 s in setOf("telegram", "tg") -> app = "Telegram"
                 s in setOf("whatsapp", "vatsap") -> app = "WhatsApp"
                 s in setOf("instagram", "insta") -> app = "Instagram"
+                s in setOf("kamera", "camera") -> app = Places.CAMERA
                 s == "katta" -> min = 10L shl 20
                 s == "kichik" -> max = 200L shl 10
                 s.startsWith("buzil") || s == "buzuq" -> damaged = true
