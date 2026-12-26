@@ -38,10 +38,12 @@ class CrashActivity : Activity() {
             addView(text("ESIMDA ochilmadi", 24f, Color.WHITE))
             addView(text("Xatolik yuz berdi. Quyidagi matnni nusxalab yoki rasmga olib dasturchiga yuboring. Unda shaxsiy fayllaringiz yo‘q.", 15f, Color.rgb(171, 171, 207)))
             addView(Button(context).apply {
+                isAllCaps = false
                 text = "Xato matnini nusxalash"
                 setOnClickListener { getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("ESIMDA", report)); Toast.makeText(context, "Nusxalandi", Toast.LENGTH_SHORT).show() }
             }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
             addView(Button(context).apply {
+                isAllCaps = false
                 text = "Qayta ochish"
                 setOnClickListener { startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)); finish() }
             }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = px(16) })

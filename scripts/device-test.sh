@@ -28,6 +28,8 @@ head -c 14000 $R/foto1.jpg > /tmp/kesik.jpg; adb push /tmp/kesik.jpg /sdcard/.ma
 adb shell mkdir -p /sdcard/MIUI/Gallery/cloud/.trashBin; adb push $R/eski.mp4 /sdcard/MIUI/Gallery/cloud/.trashBin/VID_20251105_102030.mp4
 adb push $R/video.mp4 /sdcard/Movies/video.mp4; adb push $R/ovoz.mp3 /sdcard/Music/ovoz.mp3; adb push $R/hujjat.pdf /sdcard/Download/hujjat.pdf
 adb emu sms send +998901234567 "Salom ESIMDA"
+adb shell settings put global hide_error_dialogs 1
+adb shell getprop ro.product.cpu.abilist
 adb shell settings put system screen_off_timeout 1800000
 sleep 5
 
