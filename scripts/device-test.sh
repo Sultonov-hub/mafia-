@@ -74,5 +74,24 @@ tap "Natijalarni ko‘rish" || SMOKE=fail; sleep 3
 adb exec-out screencap -p > $OUT/release_found.png
 adb logcat -d -b crash > $OUT/release_crash.txt
 grep -q "$PKG" $OUT/release_crash.txt && SMOKE=fail
+adb shell am crash $PKG; sleep 4
+tap "Xato matnini nusxalash" || SMOKE=fail
+adb exec-out screencap -p > $OUT/crash_screen.png
+tap "Qayta ochish" || SMOKE=fail; sleep 3
+tap "Skanerlashni boshlash" || SMOKE=fail
+
+# Foydalanuvchiga beriladigan ARM APK, yangi o'rnatilgan holatda: ruxsatlarsiz va ruscha tizimda
+echo "--- ARM APK, ruxsatsiz ---"
+adb uninstall $PKG
+if adb shell getprop ro.product.cpu.abilist | grep -q arm64; then
+  adb logcat -c; adb logcat -b crash -c
+  adb install /tmp/arm.apk || SMOKE=fail
+  adb shell am start -W -n $PKG/.MainActivity
+  for b in "Keyingisi" "Keyingisi" "Boshlash" "Tushundim va roziman" "Davom etish" "Skanerlashni boshlash" "Tezkor" "Boshlash"; do tap "$b" || SMOKE=fail; sleep 2; done
+  sleep 10; adb exec-out screencap -p > $OUT/arm_noperm.png
+  adb shell pidof $PKG || SMOKE=fail
+  adb logcat -d -b crash > $OUT/arm_crash.txt; grep -q "$PKG" $OUT/arm_crash.txt && SMOKE=fail
+  echo "ARM_TESTED" | tee $OUT/arm.txt
+fi
 echo "RELEASE_SMOKE=$SMOKE" | tee $OUT/smoke.txt
 grep -qE "^OK \(" $OUT/instrument_ModuleTest.txt && grep -qE "^OK \(" $OUT/instrument_UiTest.txt && [ "$SMOKE" = ok ]

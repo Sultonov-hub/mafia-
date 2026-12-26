@@ -41,6 +41,8 @@ class App : Application(), ImageLoaderFactory {
 
     override fun onCreate() {
         super.onCreate()
+        if (CrashActivity.isOwnProcess()) return
+        CrashActivity.install(this)
         graph = Graph(this)
         getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CHANNEL, t("Skanerlash va tiklash"), NotificationManager.IMPORTANCE_LOW))
         graph.scope.launch { if (!graph.jobs.scanAlive()) graph.dao.closeStale() }
