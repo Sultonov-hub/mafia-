@@ -51,6 +51,8 @@ Yangi til: barcha matnlar `t("...")` orqali o‘tadi. `Lang.table` ga o‘zbekch
    ```
 3. `./gradlew testDebugUnitTest assembleRelease` → `app/build/outputs/apk/release/`
 
+`-Plite` qo‘shilsa, SMS va qo‘ng‘iroqlar bo‘limisiz variant chiqadi. Play Protect ayrim davlatlarda SMS o‘qiydigan, brauzer yoki messenjerdan olingan APK’ni bloklaydi, shuning uchun tarqatiladigan APK shu variant.
+
 Kalit va parol repoga yuklanmaydi (`.gitignore`). Kalit yo‘qolsa, ilovani yangilab bo‘lmaydi: zaxirasini saqlang.
 
 ## Testlar

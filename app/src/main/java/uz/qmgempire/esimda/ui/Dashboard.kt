@@ -45,6 +45,7 @@ fun DashboardScreen(vm: MainVm, nav: Nav) {
     val counts by remember { vm.last.flatMapLatest { s -> if (s == null) flowOf(emptyList()) else vm.g.dao.kindCounts(s.id) } }.collectAsStateWithLifecycle(emptyList())
     var access by remember { mutableStateOf(true) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { access = Access.anyMedia(ctx) }
+    val calls = remember { Access.declared(ctx, android.Manifest.permission.READ_SMS) }
     val running = scan?.running == true
 
     fun files(kind: Kind) { vm.show(Filter(last?.id ?: 0, kind)); nav.go("found") }
@@ -65,7 +66,7 @@ fun DashboardScreen(vm: MainVm, nav: Nav) {
         Tile("history", Icons.Rounded.History, t("Tiklash tarixi"), t("Oldingi natijalar"), C.Blue) { nav.go("history") },
         Tile("security", Icons.Rounded.Shield, t("Xavfsizlik"), t("Qulf va ma’lumotlar"), C.Good) { nav.go("security") },
         Tile("settings", Icons.Rounded.Settings, t("Sozlamalar"), t("Papka, ko‘rinish"), C.Lilac) { nav.go("settings") },
-    )
+    ).filter { calls || it.key !in setOf("sms", "calls") }
     val motion = LocalMotion.current
     val enter = remember { Animatable(if (motion) 0f else 1f) }
     LaunchedEffect(Unit) { enter.animateTo(1f, tween(650)) }

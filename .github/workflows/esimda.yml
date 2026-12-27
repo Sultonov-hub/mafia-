@@ -18,7 +18,7 @@ jobs:
         run: |
           ./gradlew --no-daemon --continue testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest assembleRelease -Pemulator 2>&1 | tee build.log
           mkdir -p apks && cp app/build/outputs/apk/release/app-release-unsigned.apk apks/smoke.apk
-          ./gradlew --no-daemon assembleRelease 2>&1 | tail -5
+          ./gradlew --no-daemon assembleRelease -Plite 2>&1 | tail -5
           cp app/build/outputs/apk/release/app-release-unsigned.apk apks/ESIMDA_unsigned.apk
           cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk apks/
           grep -q "FAILED" build.log && exit 1 || true

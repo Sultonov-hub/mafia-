@@ -150,8 +150,9 @@ fun PermissionScreen(vm: MainVm, nav: Nav) {
                 add(Item(Icons.Rounded.PhotoLibrary, t("Faqat galereya"), t("Yuqoridagi ruxsatni bermoqchi bo‘lmasangiz. Unda faqat galereya va Android savati tekshiriladi."), Access.anyMedia(ctx)) { ask(media) })
             }
             add(perm(Icons.Rounded.Contacts, t("Kontaktlar"), t("Kontaktlarni arxivlash, o‘chirilganini topish va qaytarish uchun."), Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS))
-            add(perm(Icons.Rounded.Sms, t("SMS"), t("SMS’larni arxivlash va keyin o‘chirilganini topish uchun. Faqat o‘qiladi."), Manifest.permission.READ_SMS))
-            add(perm(Icons.Rounded.Call, t("Qo‘ng‘iroqlar tarixi"), t("Qo‘ng‘iroqlar tarixini arxivlash va qaytarish uchun."), Manifest.permission.READ_CALL_LOG, Manifest.permission.WRITE_CALL_LOG))
+            val full = Access.declared(ctx, Manifest.permission.READ_SMS)
+            if (full) add(perm(Icons.Rounded.Sms, t("SMS"), t("SMS’larni arxivlash va keyin o‘chirilganini topish uchun. Faqat o‘qiladi."), Manifest.permission.READ_SMS))
+            if (full) add(perm(Icons.Rounded.Call, t("Qo‘ng‘iroqlar tarixi"), t("Qo‘ng‘iroqlar tarixini arxivlash va qaytarish uchun."), Manifest.permission.READ_CALL_LOG, Manifest.permission.WRITE_CALL_LOG))
             if (Build.VERSION.SDK_INT >= 33) add(perm(Icons.Rounded.Notifications, t("Bildirishnoma"), t("Uzoq skanerlash davomida jarayonni ko‘rsatish uchun."), Manifest.permission.POST_NOTIFICATIONS))
         }
     }
@@ -162,7 +163,7 @@ fun PermissionScreen(vm: MainVm, nav: Nav) {
                 if (i.ok) Icon(Icons.Rounded.CheckCircle, t("Berilgan"), tint = C.Good) else TextButton(i.request) { Text(t("Berish"), color = C.Cyan) }
             }
         }
-        if (Build.VERSION.SDK_INT >= 33) {
+        if (Build.VERSION.SDK_INT >= 33 && Access.declared(ctx, Manifest.permission.READ_SMS)) {
             Note(t("SMS yoki qo‘ng‘iroq ruxsati kulrang bo‘lsa: Sozlamalar → Ilovalar → ESIMDA → yuqoridagi ⋮ → «Cheklangan sozlamalarga ruxsat berish»."))
             GhostButton(t("Ilova sozlamalarini ochish"), icon = Icons.Rounded.Settings) { ctx.appSettings() }
         }

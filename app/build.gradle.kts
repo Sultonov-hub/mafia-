@@ -21,6 +21,7 @@ android {
         versionName = "1.0.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+    if (providers.gradleProperty("lite").isPresent) sourceSets.getByName("release").manifest.srcFile("src/lite/AndroidManifest.xml")
     signingConfigs {
         if (signing.containsKey("storeFile")) create("release") {
             storeFile = rootProject.file(signing.getProperty("storeFile"))

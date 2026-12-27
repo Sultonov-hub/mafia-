@@ -35,6 +35,8 @@ data class ScanState(
 object Access {
     fun allFiles(ctx: Context): Boolean = if (Build.VERSION.SDK_INT >= 30) Environment.isExternalStorageManager() else has(ctx, android.Manifest.permission.READ_EXTERNAL_STORAGE)
     fun has(ctx: Context, p: String) = ctx.checkSelfPermission(p) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    /** Yengil variantda SMS/qo'ng'iroq ruxsati manifestda yo'q: tegishli bo'limlar ham ko'rsatilmaydi. */
+    fun declared(ctx: Context, p: String) = ctx.packageManager.getPackageInfo(ctx.packageName, android.content.pm.PackageManager.GET_PERMISSIONS).requestedPermissions.orEmpty().contains(p)
     fun anyMedia(ctx: Context) = allFiles(ctx) || (if (Build.VERSION.SDK_INT >= 33) listOf(android.Manifest.permission.READ_MEDIA_IMAGES, android.Manifest.permission.READ_MEDIA_VIDEO, android.Manifest.permission.READ_MEDIA_AUDIO) else listOf(android.Manifest.permission.READ_EXTERNAL_STORAGE)).any { has(ctx, it) }
 
     @Suppress("DEPRECATION")
