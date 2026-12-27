@@ -280,4 +280,15 @@ class UiTest {
         assertTrue(File(sd, "DCIM/Camera/savatga.jpg").exists())
         assertEquals(f.name, "savatga.jpg")
     }
+
+    /** Bosh sahifadagi bitta tugma: kamera va Telegram, ikki yil oldingi yanvardan beri. */
+    @Test fun e_kameraVaTelegram() {
+        wait(hasTestTag("home"), 20_000)
+        tap("goal"); wait(hasTestTag("open_results"), 120_000); tap("open_results")
+        wait(hasTestTag("file")); Thread.sleep(1500); shot("5_goal")
+        val vm = androidx.lifecycle.ViewModelProvider(ui.activity)[uz.qmgempire.esimda.ui.MainVm::class.java]
+        val got = vm.files.value.orEmpty()
+        assertTrue(got.any { it.name.startsWith("VID_20251105") })
+        assertTrue(got.all { it.app in listOf("Kamera", "Telegram") && it.recoverable })
+    }
 }

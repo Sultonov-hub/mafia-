@@ -82,6 +82,9 @@ fun DashboardScreen(vm: MainVm, nav: Nav) {
                 Text(t("Raqamli xotirangiz yana siz bilan!"), color = C.Cyan, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
                 if (running) NeonButton(t("Skanerlash davom etmoqda"), icon = Icons.Rounded.Radar, tag = "scan") { nav.go("progress") }
                 else NeonButton(t("Skanerlashni boshlash"), icon = Icons.Rounded.Radar, tag = "scan") { nav.go("mode") }
+                if (!running) GhostButton(t("Kamera va Telegram: %d-yildan beri", sinceYear), icon = Icons.Rounded.PhotoLibrary, color = C.Cyan, tag = "goal") {
+                    if (!Access.allFiles(ctx)) nav.go("permissions") else { vm.goal = true; vm.g.jobs.startScan(uz.qmgempire.esimda.scan.ScanRequest(uz.qmgempire.esimda.data.Mode.DEEP, setOf(Kind.IMAGE, Kind.VIDEO), duplicates = false)); nav.go("progress") }
+                }
                 last?.let { s ->
                     GhostButton(if (s.recoverable > 0) t("Oxirgi natija: %s ta fayl", humanCount(s.recoverable)) else t("Oxirgi natijani ko‘rish"), icon = Icons.Rounded.FolderOpen, tag = "last") { vm.show(Filter(s.id)); nav.go("found") }
                 }

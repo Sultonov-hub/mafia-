@@ -58,7 +58,7 @@ fun ScanSetupScreen(vm: MainVm, nav: Nav, deep: Boolean) {
     var dups by remember { mutableStateOf(true) }
     var all by remember { mutableStateOf(Access.allFiles(ctx)) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { all = Access.allFiles(ctx) }
-    fun start(r: ScanRequest) { vm.g.jobs.startScan(r); nav.swap("progress") }
+    fun start(r: ScanRequest) { vm.goal = false; vm.g.jobs.startScan(r); nav.swap("progress") }
     val file = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u: Uri? -> u?.let { vm.g.importer.keep(it); start(ScanRequest(Mode.IMPORT, kinds, uri = it.toString(), name = vm.g.importer.name(it))) } }
     val tree = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { u: Uri? -> u?.let { vm.g.importer.keep(it); start(ScanRequest(Mode.FOLDER, kinds, uri = it.toString(), name = it.lastPathSegment.orEmpty())) } }
     Page(if (deep) t("Chuqur skanerlash") else t("Tezkor skanerlash"), nav::back, bottom = {
@@ -122,7 +122,7 @@ fun ProgressScreen(vm: MainVm, nav: Nav) {
             GhostButton(t("Fonda davom ettirish"), icon = Icons.Rounded.ArrowDownward) { nav.home() }
             GhostButton(t("To‘xtatish"), icon = Icons.Rounded.Stop, color = C.DangerText, tag = "stop") { vm.g.jobs.stopScan() }
         } else {
-            if (x.found > 0) NeonButton(t("Natijalarni ko‘rish"), icon = Icons.Rounded.FolderOpen, tag = "open_results") { vm.show(Filter(x.session, existing = x.recoverable.isEmpty())); nav.swap("found") }
+            if (x.found > 0) NeonButton(t("Natijalarni ko‘rish"), icon = Icons.Rounded.FolderOpen, tag = "open_results") { vm.show(if (vm.goal) Filter(x.session, mine = true, since = sinceMs()) else Filter(x.session, existing = x.recoverable.isEmpty())); nav.swap("found") }
             GhostButton(if (x.found > 0) t("Bosh sahifa") else t("Boshqa rejimni tanlash"), icon = if (x.found > 0) Icons.Rounded.Home else Icons.Rounded.Radar) { if (x.found > 0) nav.home() else nav.swap("mode") }
         }
     }) {

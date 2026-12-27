@@ -2,7 +2,7 @@
 
 **Raqamli xotirangiz yana siz bilan!** — QMG EMPIRE · Powered by AI
 
-Android 10+ uchun raqamli xotirani izlash va tiklash ilovasi. Package: `uz.qmgempire.esimda`, versiya 1.0.1.
+Android 10+ uchun raqamli xotirani izlash va tiklash ilovasi. Package: `uz.qmgempire.esimda`, versiya 1.0.2.
 Internet ruxsati yo‘q: hech qanday ma’lumot telefondan chiqmaydi.
 
 ## Nima ishlaydi

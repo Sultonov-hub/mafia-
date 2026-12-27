@@ -103,13 +103,14 @@ fun FoundScreen(vm: MainVm, nav: Nav) {
             Kind.entries.filter { it != Kind.OTHER }.forEach { k -> Pill(k.title, f.kind == k) { set(f.copy(kind = if (f.kind == k) null else k)) } }
             Status.entries.forEach { s -> statuses.firstOrNull { it.name == s.name }?.let { c -> Pill("${s.title} · ${humanCount(c.n)}", f.status == s, s.color()) { set(f.copy(status = if (f.status == s) null else s)) } } }
         }
-        val twoYears = remember { java.time.LocalDate.now().minusYears(2).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() }
+        val from = remember { sinceMs() }
         Pills {
-            listOf(Places.CAMERA, "Telegram", "WhatsApp").forEach { a -> Pill(a, f.app == a, C.Cyan, "app_$a") { set(f.copy(app = if (f.app == a) null else a)) } }
-            Pill(t("Oxirgi 2 yil"), f.since != null, C.Good, "two_years") { set(f.copy(since = if (f.since != null) null else twoYears, before = null)) }
-            Pill(t("2 yildan eski"), f.before != null, C.Good, "older") { set(f.copy(before = if (f.before != null) null else twoYears, since = null)) }
+            Pill(t("%d-yildan beri", sinceYear), f.since != null, C.Good, "two_years") { set(f.copy(since = if (f.since != null) null else from, before = null)) }
+            Pill(t("Kamera + Telegram"), f.mine, C.Cyan, "mine") { set(f.copy(mine = !f.mine, app = null)) }
+            listOf(Places.CAMERA, "Telegram", "WhatsApp").forEach { a -> Pill(a, f.app == a, C.Cyan, "app_$a") { set(f.copy(app = if (f.app == a) null else a, mine = false)) } }
+            Pill(t("%d-yildan eski", sinceYear), f.before != null, C.Good, "older") { set(f.copy(before = if (f.before != null) null else from, since = null)) }
         }
-        if (list != null && items.isEmpty()) Empty(Icons.Rounded.SearchOff, t("Mos fayl yo‘q"), if (f.existing) t("Filtr yoki qidiruvni o‘zgartiring.") else t("Tiklanadigan nusxa topilmadi. Telefondagi bor fayllarni ko‘rish uchun quyidagini bosing."), if (f.existing) null else t("Hamma fayllarni ko‘rsatish")) { set(Filter(f.session, f.kind, app = f.app, since = f.since, before = f.before, existing = true)) }
+        if (list != null && items.isEmpty()) Empty(Icons.Rounded.SearchOff, t("Mos fayl yo‘q"), if (f.existing) t("Filtr yoki qidiruvni o‘zgartiring.") else t("Tiklanadigan nusxa topilmadi. Telefondagi bor fayllarni ko‘rish uchun quyidagini bosing."), if (f.existing) null else t("Hamma fayllarni ko‘rsatish")) { set(Filter(f.session, f.kind, app = f.app, since = f.since, before = f.before, mine = f.mine, existing = true)) }
         if (list != null && items.size < 30) Box(Modifier.padding(horizontal = 20.dp)) { RowItem(Icons.Rounded.ManageSearch, t("Kerakli surat chiqmadimi?"), t("Google Foto, Telegram va eski telefondan qaytarish yo‘llari"), C.Cyan, { nav.go("old") }, "old") }
         LazyVerticalGrid(GridCells.Adaptive(108.dp), Modifier.weight(1f).testTag("grid"), grid, contentPadding = PaddingValues(20.dp, 0.dp, 20.dp, 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             items(items, key = { it.id }) { x ->
